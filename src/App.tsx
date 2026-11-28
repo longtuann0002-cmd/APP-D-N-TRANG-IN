@@ -1055,16 +1055,16 @@ export function App() {
       {/* Main Work Area */}
       <div className="flex-1 flex flex-col h-full overflow-hidden">
         
-        {/* Mobile Brand Header & Filter Chips — visible only on mobile when on Orders dashboard */}
-        {activeTab === 'orders' && (
+        {/* Unified Fixed Mobile App Header — visible on mobile for all main tabs (not Editor) */}
+        {activeTab !== 'editor' && (
           <header 
-            className="safe-area-top-header relative z-30 flex md:hidden flex-col border-b border-stone-200 shrink-0"
+            className="safe-area-top-header relative z-30 flex md:hidden flex-col border-b border-stone-200/90 shrink-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
-            {/* Row 1: Brand & Search */}
-            <div className="flex items-center justify-between px-4 pt-1 pb-2">
+            {/* Row 1: Brand / Screen Title & Actions */}
+            <div className="flex items-center justify-between px-4 pt-1 pb-2.5 gap-2">
               <div 
                 onClick={() => setIsEditLogoModalOpen(true)}
-                className="flex items-center gap-2 cursor-pointer active:scale-95 transition group"
+                className="flex items-center gap-2 cursor-pointer active:scale-95 transition group min-w-0"
                 title="Nhấn để đổi logo & tên tiệm"
               >
                 <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm overflow-hidden shrink-0 border border-stone-800">
@@ -1074,25 +1074,43 @@ export function App() {
                     <span>{shopInfo.name.charAt(0).toUpperCase() || 'C'}</span>
                   )}
                 </div>
-                <div className="flex items-center gap-1">
-                  <span className="font-extrabold text-stone-950 text-base tracking-tight">{shopInfo.name || 'Caos'}</span>
-                  <span className="text-[9px] bg-stone-900 text-orange-400 px-1.5 py-0.5 rounded font-black uppercase tracking-wider ml-0.5">
-                    {shopInfo.tagline || 'Print'}
-                  </span>
-                  <span className="text-stone-300 group-hover:text-stone-700 text-xs ml-0.5">✏️</span>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="font-extrabold text-stone-950 text-base tracking-tight truncate">{shopInfo.name || 'Caos'}</span>
+                  {activeTab === 'orders' ? (
+                    <span className="text-[9px] bg-stone-900 text-orange-400 px-1.5 py-0.5 rounded font-black uppercase tracking-wider shrink-0">
+                      {shopInfo.tagline || 'Print'}
+                    </span>
+                  ) : (
+                    <span className="text-[10px] bg-stone-100 text-stone-700 border border-stone-200/80 px-2 py-0.5 rounded-full font-bold shrink-0">
+                      {activeTab === 'templates' && 'Kho mẫu'}
+                      {activeTab === 'customers' && 'Khách hàng'}
+                      {activeTab === 'pricing' && 'Bảng giá'}
+                      {activeTab === 'analytics' && 'Báo cáo'}
+                    </span>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Tìm đơn..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-32 pl-3 pr-2 py-1.5 bg-stone-100 border border-stone-300 rounded-full text-xs text-stone-900 font-medium placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:bg-white transition"
-                />
+              <div className="flex items-center gap-2 shrink-0">
+                {activeTab === 'orders' ? (
+                  <input
+                    type="text"
+                    placeholder="Tìm đơn..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="w-32 pl-3 pr-2 py-1.5 bg-stone-100 border border-stone-300 rounded-full text-xs text-stone-900 font-medium placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:bg-white transition"
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsNewOrderModalOpen(true)}
+                    className="px-2.5 py-1.5 bg-stone-900 text-white rounded-full text-[11px] font-bold flex items-center gap-1 active:scale-95 transition shadow-2xs"
+                  >
+                    <span>+ Tạo đơn</span>
+                  </button>
+                )}
                 <button
                   onClick={() => setIsAuthModalOpen(true)}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition relative ${
+                  className={`w-8 h-8 rounded-full flex items-center justify-center active:scale-90 transition relative shrink-0 ${
                     currentUser 
                       ? 'bg-stone-900 text-white font-bold text-xs border border-stone-800 shadow-2xs' 
                       : 'bg-stone-100 border border-stone-300 text-stone-800'
@@ -1113,28 +1131,30 @@ export function App() {
               </div>
             </div>
 
-            {/* Row 2: Status Filter Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4 pb-2.5">
-              {[
-                { id: 'all' as const, label: 'Tất cả' },
-                { id: 'in_progress' as const, label: 'Đang làm' },
-                { id: 'printed' as const, label: 'Đã in' },
-                { id: 'new' as const, label: 'Mới' },
-                { id: 'delivered' as const, label: 'Đã giao' },
-              ].map((tab) => (
-                <button
-                  key={tab.id}
-                  onClick={() => setStatusFilter(tab.id)}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition active:scale-95 ${
-                    statusFilter === tab.id
-                      ? 'bg-stone-900 text-white shadow-xs'
-                      : 'bg-stone-100 text-stone-600 border border-stone-200/60'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+            {/* Row 2: Status Filter Chips (Orders tab only) */}
+            {activeTab === 'orders' && (
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar px-4 pb-2.5">
+                {[
+                  { id: 'all' as const, label: 'Tất cả' },
+                  { id: 'in_progress' as const, label: 'Đang làm' },
+                  { id: 'printed' as const, label: 'Đã in' },
+                  { id: 'new' as const, label: 'Mới' },
+                  { id: 'delivered' as const, label: 'Đã giao' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    onClick={() => setStatusFilter(tab.id)}
+                    className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold shrink-0 transition active:scale-95 ${
+                      statusFilter === tab.id
+                        ? 'bg-stone-900 text-white shadow-xs'
+                        : 'bg-stone-100 text-stone-600 border border-stone-200/60'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </header>
         )}
 
@@ -1364,7 +1384,7 @@ export function App() {
 
         {/* Tab 3: Template Gallery */}
         {activeTab === 'templates' && (
-          <div className="flex-1 overflow-y-auto pb-[80px] md:pb-0">
+          <div className="flex-1 overflow-hidden flex flex-col">
             <TemplateGallery
               key={`templates-${syncVersion}`}
               onCreateProjectFromTemplate={handleCreateProject}

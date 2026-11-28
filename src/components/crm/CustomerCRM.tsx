@@ -84,12 +84,7 @@ export const CustomerCRM: React.FC<CustomerCRMProps> = ({
         showDetailOnMobile ? 'hidden md:flex' : 'flex'
       }`}>
         <div 
-          className="safe-area-top-header relative z-20 p-4 border-b border-stone-200 space-y-3 md:pt-4"
-          style={{ 
-            paddingTop: 'max(env(safe-area-inset-top, 0px), 8px)',
-            backgroundColor: '#ffffff', 
-            isolation: 'isolate' 
-          }}
+          className="relative z-20 p-4 border-b border-stone-200 space-y-3 bg-white shrink-0"
         >
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-stone-900">Danh bạ khách hàng ({customers.length})</span>
