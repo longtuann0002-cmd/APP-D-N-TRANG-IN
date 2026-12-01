@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, Plus, Minus, Check, ChevronLeft, ChevronRight, HelpCircle, Edit3, Tag } from 'lucide-react';
+import { X, Plus, Minus, Check, ChevronLeft, ChevronRight, HelpCircle, Edit3, Tag, Search } from 'lucide-react';
 import { 
   PaperSizeId, 
   PaperConfig, 
@@ -62,6 +62,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   const [photoCount, setPhotoCount] = useState(6);
   const [allowRotation, setAllowRotation] = useState<boolean>(true);
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
+  const [templateSearch, setTemplateSearch] = useState('');
 
   // Chất liệu giấy & Cán màng
   const [paperFinish, setPaperFinish] = useState<PaperFinishType>('glossy');
@@ -742,7 +743,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
             {/* Step 3: Mẫu khung & Khổ in của tiệm */}
             {layoutMode === 'single' && (
               <div>
-                <div className="flex items-center justify-between mb-2.5">
+                <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[11px] font-bold flex items-center justify-center">
                       3
@@ -750,13 +751,66 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     <span className="text-xs font-bold text-stone-900">Mẫu khung & Khổ in của tiệm</span>
                   </div>
                   <span className="text-[10px] text-stone-400 font-medium">
-                    {availableTemplates.length} mẫu sẵn sàng
+                    {templateSearch.trim()
+                      ? `${availableTemplates.filter(tpl => {
+                          const q = templateSearch.trim().toLowerCase().replace(/×/g, 'x');
+                          const dim = `${tpl.photoSize?.widthMm || ''}x${tpl.photoSize?.heightMm || ''}`;
+                          return (
+                            tpl.name.toLowerCase().replace(/×/g, 'x').includes(q) ||
+                            (tpl.description || '').toLowerCase().replace(/×/g, 'x').includes(q) ||
+                            dim.includes(q)
+                          );
+                        }).length}/${availableTemplates.length} mẫu`
+                      : `${availableTemplates.length} mẫu sẵn sàng`}
                   </span>
+                </div>
+
+                {/* Search box for templates */}
+                <div className="relative mb-2.5">
+                  <Search className="w-3.5 h-3.5 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={templateSearch}
+                    onChange={(e) => setTemplateSearch(e.target.value)}
+                    placeholder="Tìm mẫu khung hoặc kích thước (VD: 10x15, polaroid, photobooth)..."
+                    className="w-full pl-8 pr-8 py-1.5 bg-stone-50 border border-stone-200 rounded-xl text-xs text-stone-900 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-orange-500/15 focus:border-orange-400 focus:bg-white transition"
+                  />
+                  {templateSearch && (
+                    <button
+                      type="button"
+                      onClick={() => setTemplateSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 p-0.5"
+                      title="Xóa tìm kiếm"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
                 </div>
 
                 {/* Grid Mẫu của tiệm: Trực quan, chọn 1 lần ăn ngay khổ + viền + giá */}
                 <div className="grid grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1 mb-2.5">
-                  {availableTemplates.map((tpl) => {
+                  {(() => {
+                    const q = templateSearch.trim().toLowerCase().replace(/×/g, 'x');
+                    const filtered = q
+                      ? availableTemplates.filter(tpl => {
+                          const dim = `${tpl.photoSize?.widthMm || ''}x${tpl.photoSize?.heightMm || ''}`;
+                          return (
+                            tpl.name.toLowerCase().replace(/×/g, 'x').includes(q) ||
+                            (tpl.description || '').toLowerCase().replace(/×/g, 'x').includes(q) ||
+                            dim.includes(q)
+                          );
+                        })
+                      : availableTemplates;
+
+                    if (filtered.length === 0) {
+                      return (
+                        <div className="col-span-3 py-6 text-center text-xs text-stone-400 bg-stone-50 rounded-xl border border-dashed border-stone-200">
+                          Không tìm thấy mẫu phù hợp với &ldquo;{templateSearch}&rdquo;
+                        </div>
+                      );
+                    }
+
+                    return filtered.map((tpl) => {
                     const isSelected = selectedTemplateId === tpl.id;
                     const wMm = tpl.photoSize?.widthMm || 60;
                     const hMm = tpl.photoSize?.heightMm || 90;
@@ -972,7 +1026,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                         </div>
                       </div>
                     );
-                  })}
+                  });
+                  })()}
                 </div>
 
                 {/* Thông tin mẫu đang chọn */}
