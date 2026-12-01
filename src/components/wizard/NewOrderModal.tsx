@@ -641,7 +641,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       <QuantityInput
                         value={photoCount}
                         onChange={setPhotoCount}
-                        className="w-10 text-sm font-bold text-stone-900"
+                        className="w-14 text-sm font-bold text-stone-900"
                       />
                       <button
                         type="button"

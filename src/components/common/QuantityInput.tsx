@@ -54,7 +54,7 @@ export const QuantityInput: React.FC<QuantityInputProps> = ({
         }
       }}
       aria-label="Số lượng"
-      className={`text-center bg-transparent rounded-md border border-transparent hover:border-stone-200 focus:border-stone-400 focus:bg-white focus:outline-none py-0.5 transition ${className}`}
+      className={`text-center bg-stone-50 rounded-lg border border-stone-200/90 hover:border-stone-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/15 focus:bg-white focus:outline-none py-1 px-1 cursor-text transition ${className}`}
     />
   );
 };
