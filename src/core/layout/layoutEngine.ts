@@ -287,11 +287,12 @@ export function computeLayout(
     }
 
     const candidates: CandidateLayout[] = [];
+    const EPS = 1e-6;
 
-    // 1. Pure Upright Grid
-    const uprightCols = Math.max(1, Math.floor((printableW + gapX) / (photoW + gapX)));
-    const uprightRows = Math.max(1, Math.floor((printableH + gapY) / (photoH + gapY)));
-    {
+    // 1. Pure Upright Grid (strictly within printableW x printableH)
+    const uprightCols = Math.floor((printableW + gapX + EPS) / (photoW + gapX));
+    const uprightRows = Math.floor((printableH + gapY + EPS) / (photoH + gapY));
+    if (uprightCols > 0 && uprightRows > 0) {
       const totalW = uprightCols * photoW + (uprightCols - 1) * gapX;
       const totalH = uprightRows * photoH + (uprightRows - 1) * gapY;
       const startX = printableX + Math.max(0, (printableW - totalW) / 2);
@@ -316,182 +317,206 @@ export function computeLayout(
       });
     }
 
-    // 2. Pure Rotated Grid (if rotation allowed)
+    // 2. Pure Rotated Grid (if rotation allowed, strictly within printableW x printableH)
     if (layoutConfig.allowRotation) {
-      const rotCols = Math.max(1, Math.floor((printableW + gapX) / (photoH + gapX)));
-      const rotRows = Math.max(1, Math.floor((printableH + gapY) / (photoW + gapY)));
-      const totalW = rotCols * photoH + (rotCols - 1) * gapX;
-      const totalH = rotRows * photoW + (rotRows - 1) * gapY;
-      const startX = printableX + Math.max(0, (printableW - totalW) / 2);
-      const startY = printableY + Math.max(0, (printableH - totalH) / 2);
-      const slots: SlotCandidate[] = [];
-      for (let r = 0; r < rotRows; r++) {
-        for (let c = 0; c < rotCols; c++) {
-          slots.push({
-            x: startX + c * (photoH + gapX),
-            y: startY + r * (photoW + gapY),
-            width: photoH,
-            height: photoW,
-            rotated: true
-          });
+      const rotCols = Math.floor((printableW + gapX + EPS) / (photoH + gapX));
+      const rotRows = Math.floor((printableH + gapY + EPS) / (photoW + gapY));
+      if (rotCols > 0 && rotRows > 0) {
+        const totalW = rotCols * photoH + (rotCols - 1) * gapX;
+        const totalH = rotRows * photoW + (rotRows - 1) * gapY;
+        const startX = printableX + Math.max(0, (printableW - totalW) / 2);
+        const startY = printableY + Math.max(0, (printableH - totalH) / 2);
+        const slots: SlotCandidate[] = [];
+        for (let r = 0; r < rotRows; r++) {
+          for (let c = 0; c < rotCols; c++) {
+            slots.push({
+              x: startX + c * (photoH + gapX),
+              y: startY + r * (photoW + gapY),
+              width: photoH,
+              height: photoW,
+              rotated: true
+            });
+          }
         }
+        candidates.push({
+          name: 'pure-rotated',
+          count: slots.length,
+          slots,
+          uprightCount: 0
+        });
       }
-      candidates.push({
-        name: 'pure-rotated',
-        count: slots.length,
-        slots,
-        uprightCount: 0
-      });
 
       // 3. Hybrid: Top Upright + Bottom Rotated
-      for (let rUp = 1; rUp <= uprightRows; rUp++) {
-        const topW = uprightCols * photoW + (uprightCols - 1) * gapX;
-        const topH = rUp * photoH + (rUp - 1) * gapY;
-        const remH = printableH - topH - gapY;
-        if (remH >= photoW) {
-          const botCols = Math.max(1, Math.floor((printableW + gapX) / (photoH + gapX)));
-          const botRows = Math.floor((remH + gapY) / (photoW + gapY));
-          if (botRows > 0) {
-            const botW = botCols * photoH + (botCols - 1) * gapX;
-            const botH = botRows * photoW + (botRows - 1) * gapY;
-            const clusterH = topH + gapY + botH;
-            const startY = printableY + Math.max(0, (printableH - clusterH) / 2);
-            const topStartX = printableX + Math.max(0, (printableW - topW) / 2);
-            const botStartX = printableX + Math.max(0, (printableW - botW) / 2);
+      if (uprightCols > 0 && uprightRows > 0 && rotCols > 0) {
+        for (let rUp = 1; rUp <= uprightRows; rUp++) {
+          const topW = uprightCols * photoW + (uprightCols - 1) * gapX;
+          const topH = rUp * photoH + (rUp - 1) * gapY;
+          const remH = printableH - topH - gapY;
+          if (remH + EPS >= photoW) {
+            const botCols = rotCols;
+            const botRows = Math.floor((remH + gapY + EPS) / (photoW + gapY));
+            if (botCols > 0 && botRows > 0) {
+              const botW = botCols * photoH + (botCols - 1) * gapX;
+              const botH = botRows * photoW + (botRows - 1) * gapY;
+              const clusterH = topH + gapY + botH;
+              const startY = printableY + Math.max(0, (printableH - clusterH) / 2);
+              const topStartX = printableX + Math.max(0, (printableW - topW) / 2);
+              const botStartX = printableX + Math.max(0, (printableW - botW) / 2);
 
-            const slots: SlotCandidate[] = [];
-            for (let r = 0; r < rUp; r++) {
-              for (let c = 0; c < uprightCols; c++) {
-                slots.push({
-                  x: topStartX + c * (photoW + gapX),
-                  y: startY + r * (photoH + gapY),
-                  width: photoW,
-                  height: photoH,
-                  rotated: false
-                });
+              const slots: SlotCandidate[] = [];
+              for (let r = 0; r < rUp; r++) {
+                for (let c = 0; c < uprightCols; c++) {
+                  slots.push({
+                    x: topStartX + c * (photoW + gapX),
+                    y: startY + r * (photoH + gapY),
+                    width: photoW,
+                    height: photoH,
+                    rotated: false
+                  });
+                }
               }
-            }
-            const botStartY = startY + topH + gapY;
-            for (let r = 0; r < botRows; r++) {
-              for (let c = 0; c < botCols; c++) {
-                slots.push({
-                  x: botStartX + c * (photoH + gapX),
-                  y: botStartY + r * (photoW + gapY),
-                  width: photoH,
-                  height: photoW,
-                  rotated: true
-                });
+              const botStartY = startY + topH + gapY;
+              for (let r = 0; r < botRows; r++) {
+                for (let c = 0; c < botCols; c++) {
+                  slots.push({
+                    x: botStartX + c * (photoH + gapX),
+                    y: botStartY + r * (photoW + gapY),
+                    width: photoH,
+                    height: photoW,
+                    rotated: true
+                  });
+                }
               }
+              candidates.push({
+                name: `hybrid-top-upright-${rUp}`,
+                count: slots.length,
+                slots,
+                uprightCount: uprightCols * rUp
+              });
             }
-            candidates.push({
-              name: `hybrid-top-upright-${rUp}`,
-              count: slots.length,
-              slots,
-              uprightCount: uprightCols * rUp
-            });
           }
         }
       }
 
       // 4. Hybrid: Top Rotated + Bottom Upright
-      for (let rRot = 1; rRot <= rotRows; rRot++) {
-        const topW = rotCols * photoH + (rotCols - 1) * gapX;
-        const topH = rRot * photoW + (rRot - 1) * gapY;
-        const remH = printableH - topH - gapY;
-        if (remH >= photoH) {
-          const botCols = uprightCols;
-          const botRows = Math.floor((remH + gapY) / (photoH + gapY));
-          if (botRows > 0) {
-            const botW = botCols * photoW + (botCols - 1) * gapX;
-            const botH = botRows * photoH + (botRows - 1) * gapY;
-            const clusterH = topH + gapY + botH;
-            const startY = printableY + Math.max(0, (printableH - clusterH) / 2);
-            const topStartX = printableX + Math.max(0, (printableW - topW) / 2);
-            const botStartX = printableX + Math.max(0, (printableW - botW) / 2);
+      if (rotCols > 0 && rotRows > 0 && uprightCols > 0) {
+        for (let rRot = 1; rRot <= rotRows; rRot++) {
+          const topW = rotCols * photoH + (rotCols - 1) * gapX;
+          const topH = rRot * photoW + (rRot - 1) * gapY;
+          const remH = printableH - topH - gapY;
+          if (remH + EPS >= photoH) {
+            const botCols = uprightCols;
+            const botRows = Math.floor((remH + gapY + EPS) / (photoH + gapY));
+            if (botCols > 0 && botRows > 0) {
+              const botW = botCols * photoW + (botCols - 1) * gapX;
+              const botH = botRows * photoH + (botRows - 1) * gapY;
+              const clusterH = topH + gapY + botH;
+              const startY = printableY + Math.max(0, (printableH - clusterH) / 2);
+              const topStartX = printableX + Math.max(0, (printableW - topW) / 2);
+              const botStartX = printableX + Math.max(0, (printableW - botW) / 2);
 
-            const slots: SlotCandidate[] = [];
-            for (let r = 0; r < rRot; r++) {
-              for (let c = 0; c < rotCols; c++) {
-                slots.push({
-                  x: topStartX + c * (photoH + gapX),
-                  y: startY + r * (photoW + gapY),
-                  width: photoH,
-                  height: photoW,
-                  rotated: true
-                });
+              const slots: SlotCandidate[] = [];
+              for (let r = 0; r < rRot; r++) {
+                for (let c = 0; c < rotCols; c++) {
+                  slots.push({
+                    x: topStartX + c * (photoH + gapX),
+                    y: startY + r * (photoW + gapY),
+                    width: photoH,
+                    height: photoW,
+                    rotated: true
+                  });
+                }
               }
-            }
-            const botStartY = startY + topH + gapY;
-            for (let r = 0; r < botRows; r++) {
-              for (let c = 0; c < botCols; c++) {
-                slots.push({
-                  x: botStartX + c * (photoW + gapX),
-                  y: botStartY + r * (photoH + gapY),
-                  width: photoW,
-                  height: photoH,
-                  rotated: false
-                });
+              const botStartY = startY + topH + gapY;
+              for (let r = 0; r < botRows; r++) {
+                for (let c = 0; c < botCols; c++) {
+                  slots.push({
+                    x: botStartX + c * (photoW + gapX),
+                    y: botStartY + r * (photoH + gapY),
+                    width: photoW,
+                    height: photoH,
+                    rotated: false
+                  });
+                }
               }
+              candidates.push({
+                name: `hybrid-top-rot-${rRot}`,
+                count: slots.length,
+                slots,
+                uprightCount: botCols * botRows
+              });
             }
-            candidates.push({
-              name: `hybrid-top-rot-${rRot}`,
-              count: slots.length,
-              slots,
-              uprightCount: botCols * botRows
-            });
           }
         }
       }
 
       // 5. Hybrid: Left Upright + Right Rotated
-      for (let cUp = 1; cUp <= uprightCols; cUp++) {
-        const leftW = cUp * photoW + (cUp - 1) * gapX;
-        const leftH = uprightRows * photoH + (uprightRows - 1) * gapY;
-        const remW = printableW - leftW - gapX;
-        if (remW >= photoH) {
-          const rightCols = Math.floor((remW + gapX) / (photoH + gapX));
-          const rightRows = Math.max(1, Math.floor((printableH + gapY) / (photoW + gapY)));
-          if (rightCols > 0) {
-            const rightW = rightCols * photoH + (rightCols - 1) * gapX;
-            const rightH = rightRows * photoW + (rightRows - 1) * gapY;
-            const clusterW = leftW + gapX + rightW;
-            const startX = printableX + Math.max(0, (printableW - clusterW) / 2);
-            const leftStartY = printableY + Math.max(0, (printableH - leftH) / 2);
-            const rightStartY = printableY + Math.max(0, (printableH - rightH) / 2);
+      if (uprightCols > 0 && uprightRows > 0 && rotRows > 0) {
+        for (let cUp = 1; cUp <= uprightCols; cUp++) {
+          const leftW = cUp * photoW + (cUp - 1) * gapX;
+          const leftH = uprightRows * photoH + (uprightRows - 1) * gapY;
+          const remW = printableW - leftW - gapX;
+          if (remW + EPS >= photoH) {
+            const rightCols = Math.floor((remW + gapX + EPS) / (photoH + gapX));
+            const rightRows = rotRows;
+            if (rightCols > 0 && rightRows > 0) {
+              const rightW = rightCols * photoH + (rightCols - 1) * gapX;
+              const rightH = rightRows * photoW + (rightRows - 1) * gapY;
+              const clusterW = leftW + gapX + rightW;
+              const startX = printableX + Math.max(0, (printableW - clusterW) / 2);
+              const leftStartY = printableY + Math.max(0, (printableH - leftH) / 2);
+              const rightStartY = printableY + Math.max(0, (printableH - rightH) / 2);
 
-            const slots: SlotCandidate[] = [];
-            for (let r = 0; r < uprightRows; r++) {
-              for (let c = 0; c < cUp; c++) {
-                slots.push({
-                  x: startX + c * (photoW + gapX),
-                  y: leftStartY + r * (photoH + gapY),
-                  width: photoW,
-                  height: photoH,
-                  rotated: false
-                });
+              const slots: SlotCandidate[] = [];
+              for (let r = 0; r < uprightRows; r++) {
+                for (let c = 0; c < cUp; c++) {
+                  slots.push({
+                    x: startX + c * (photoW + gapX),
+                    y: leftStartY + r * (photoH + gapY),
+                    width: photoW,
+                    height: photoH,
+                    rotated: false
+                  });
+                }
               }
-            }
-            const rightStartX = startX + leftW + gapX;
-            for (let r = 0; r < rightRows; r++) {
-              for (let c = 0; c < rightCols; c++) {
-                slots.push({
-                  x: rightStartX + c * (photoH + gapX),
-                  y: rightStartY + r * (photoW + gapY),
-                  width: photoH,
-                  height: photoW,
-                  rotated: true
-                });
+              const rightStartX = startX + leftW + gapX;
+              for (let r = 0; r < rightRows; r++) {
+                for (let c = 0; c < rightCols; c++) {
+                  slots.push({
+                    x: rightStartX + c * (photoH + gapX),
+                    y: rightStartY + r * (photoW + gapY),
+                    width: photoH,
+                    height: photoW,
+                    rotated: true
+                  });
+                }
               }
+              candidates.push({
+                name: `hybrid-left-upright-${cUp}`,
+                count: slots.length,
+                slots,
+                uprightCount: cUp * uprightRows
+              });
             }
-            candidates.push({
-              name: `hybrid-left-upright-${cUp}`,
-              count: slots.length,
-              slots,
-              uprightCount: cUp * uprightRows
-            });
           }
         }
       }
+    }
+
+    // Fallback only if photo is larger than the entire printable area in both orientations
+    if (candidates.length === 0) {
+      candidates.push({
+        name: 'fallback-single',
+        count: 1,
+        slots: [{
+          x: printableX + Math.max(0, (printableW - photoW) / 2),
+          y: printableY + Math.max(0, (printableH - photoH) / 2),
+          width: photoW,
+          height: photoH,
+          rotated: false
+        }],
+        uprightCount: 1
+      });
     }
 
     // Select candidate with highest count; tie-break by most upright items
