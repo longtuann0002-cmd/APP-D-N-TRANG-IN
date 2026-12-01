@@ -16,6 +16,7 @@ import { PAPER_PRESETS, PHOTO_SIZE_PRESETS } from '../../core/constants';
 import { computeLayout } from '../../core/layout/layoutEngine';
 import { storageManager } from '../../core/storage/storageManager';
 import { calculateOrderPrice } from '../../core/pricing/pricingEngine';
+import { QuantityInput } from '../common/QuantityInput';
 
 function getTemplatePatternCss(pattern?: string) {
   if (!pattern) return undefined;
@@ -637,7 +638,11 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="text-sm font-bold text-stone-900 w-6 text-center">{photoCount}</span>
+                      <QuantityInput
+                        value={photoCount}
+                        onChange={setPhotoCount}
+                        className="w-10 text-sm font-bold text-stone-900"
+                      />
                       <button
                         type="button"
                         onClick={() => setPhotoCount(photoCount + 1)}
@@ -681,7 +686,11 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                         >
                           -
                         </button>
-                        <span className="w-5 text-center font-bold">{item.count}</span>
+                        <QuantityInput
+                          value={item.count}
+                          onChange={(next) => handleUpdateMultiSize(item.id, { count: next })}
+                          className="w-8 text-xs font-bold text-stone-900"
+                        />
                         <button
                           type="button"
                           onClick={() => handleUpdateMultiSize(item.id, { count: item.count + 1 })}

@@ -11,6 +11,7 @@ import {
 } from '../../types';
 import { PAPER_PRESETS, PHOTO_SIZE_PRESETS } from '../../core/constants';
 import { storageManager } from '../../core/storage/storageManager';
+import { QuantityInput } from '../common/QuantityInput';
 import { 
   ChevronDown, 
   ChevronUp, 
@@ -292,7 +293,16 @@ export const PrintSettingsAccordion: React.FC<PrintSettingsAccordionProps> = ({
                           >
                             -
                           </button>
-                          <span className="w-5 text-center font-bold text-stone-900">{m.count}</span>
+                          <QuantityInput
+                            value={m.count}
+                            onChange={(next) => {
+                              const updated = layoutConfig.multiSizes.map(item =>
+                                item.id === m.id ? { ...item, count: next } : item
+                              );
+                              onChangeLayoutConfig({ ...layoutConfig, multiSizes: updated });
+                            }}
+                            className="w-8 text-xs font-bold text-stone-900"
+                          />
                           <button
                             type="button"
                             onClick={() => {
