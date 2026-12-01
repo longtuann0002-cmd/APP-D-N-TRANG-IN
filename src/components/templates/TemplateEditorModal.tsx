@@ -65,6 +65,23 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const customWidthInputRef = useRef<HTMLInputElement | null>(null);
+  const [isCustomSizeMode, setIsCustomSizeMode] = useState(false);
+
+  const PRESET_CUT_SIZES = [
+    { label: 'Polaroid mini', w: 54, h: 86, style: 'polaroid' as BorderStyle, sub: 'single' as SubSlotLayout },
+    { label: 'Ảnh 6×9', w: 60, h: 90, style: 'thin' as BorderStyle, sub: 'single' as SubSlotLayout },
+    { label: 'Ảnh 9×13', w: 90, h: 130, style: 'thin' as BorderStyle, sub: 'single' as SubSlotLayout },
+    { label: 'Ảnh 10×15', w: 100, h: 150, style: 'none' as BorderStyle, sub: 'single' as SubSlotLayout },
+    { label: 'Photobooth 3 ảnh', w: 50, h: 150, style: 'polaroid' as BorderStyle, sub: 'strip-3' as SubSlotLayout },
+    { label: 'Photobooth 4 ảnh', w: 50, h: 150, style: 'polaroid' as BorderStyle, sub: 'strip-4' as SubSlotLayout },
+    { label: 'Lưới 2×2 (6×9)', w: 60, h: 90, style: 'polaroid' as BorderStyle, sub: 'grid-2x2' as SubSlotLayout },
+    { label: 'Thẻ 3×4', w: 30, h: 40, style: 'none' as BorderStyle, sub: 'single' as SubSlotLayout },
+  ];
+  const hasMatchedPreset = PRESET_CUT_SIZES.some(
+    preset => widthMm === preset.w && heightMm === preset.h && subSlotLayout === preset.sub
+  );
+  const isCustomActive = isCustomSizeMode || !hasMatchedPreset;
 
   // Pattern CSS generator for live preview
   const getPatternBackground = () => {
@@ -379,22 +396,14 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                 <span className="text-[10px] text-stone-400">Kích thước giấy thành phẩm dùng dao xén</span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2">
-                {[
-                  { label: 'Polaroid mini', w: 54, h: 86, style: 'polaroid' as BorderStyle, sub: 'single' as SubSlotLayout },
-                  { label: 'Ảnh 6×9', w: 60, h: 90, style: 'thin' as BorderStyle, sub: 'single' as SubSlotLayout },
-                  { label: 'Ảnh 9×13', w: 90, h: 130, style: 'thin' as BorderStyle, sub: 'single' as SubSlotLayout },
-                  { label: 'Ảnh 10×15', w: 100, h: 150, style: 'none' as BorderStyle, sub: 'single' as SubSlotLayout },
-                  { label: 'Photobooth 3 ảnh', w: 50, h: 150, style: 'polaroid' as BorderStyle, sub: 'strip-3' as SubSlotLayout },
-                  { label: 'Photobooth 4 ảnh', w: 50, h: 150, style: 'polaroid' as BorderStyle, sub: 'strip-4' as SubSlotLayout },
-                  { label: 'Lưới 2×2 (6×9)', w: 60, h: 90, style: 'polaroid' as BorderStyle, sub: 'grid-2x2' as SubSlotLayout },
-                  { label: 'Thẻ 3×4', w: 30, h: 40, style: 'none' as BorderStyle, sub: 'single' as SubSlotLayout },
-                ].map(preset => {
-                  const isCurrent = widthMm === preset.w && heightMm === preset.h && subSlotLayout === preset.sub;
+                {PRESET_CUT_SIZES.map(preset => {
+                  const isCurrent = !isCustomSizeMode && widthMm === preset.w && heightMm === preset.h && subSlotLayout === preset.sub;
                   return (
                     <button
                       key={preset.label}
                       type="button"
                       onClick={() => {
+                        setIsCustomSizeMode(false);
                         setWidthMm(preset.w);
                         setHeightMm(preset.h);
                         setBorderStyle(preset.style);
@@ -413,6 +422,23 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                     </button>
                   );
                 })}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsCustomSizeMode(true);
+                    setTimeout(() => {
+                      customWidthInputRef.current?.focus();
+                      customWidthInputRef.current?.select();
+                    }, 20);
+                  }}
+                  className={'col-span-2 sm:col-span-4 py-1.5 px-3 text-[11px] font-bold rounded-lg border text-center transition flex items-center justify-center gap-1.5 ' + (
+                    isCustomActive
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-stone-50 text-stone-700 border-dashed border-stone-300 hover:bg-stone-100 hover:border-stone-400'
+                  )}
+                >
+                  <span>Khung tùy chọn (tự nhập kích thước mm)</span>
+                </button>
               </div>
             </div>
 
@@ -421,23 +447,38 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
               <div>
                 <label className="text-xs font-bold text-stone-700 mb-1 block">Chiều rộng cắt (mm)</label>
                 <input
+                  ref={customWidthInputRef}
                   type="number"
-                  min="20"
+                  min="10"
                   max="300"
                   value={widthMm}
-                  onChange={(e) => setWidthMm(parseInt(e.target.value) || 54)}
-                  className="w-full border border-stone-200 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  onChange={(e) => {
+                    setIsCustomSizeMode(true);
+                    setWidthMm(parseInt(e.target.value) || 54);
+                  }}
+                  className={`w-full border rounded-xl px-3 py-1.5 text-xs font-semibold transition focus:outline-none ${
+                    isCustomActive
+                      ? 'border-orange-400 ring-2 ring-orange-500/15 bg-orange-50/30'
+                      : 'border-stone-200'
+                  }`}
                 />
               </div>
               <div>
                 <label className="text-xs font-bold text-stone-700 mb-1 block">Chiều cao cắt (mm)</label>
                 <input
                   type="number"
-                  min="20"
+                  min="10"
                   max="400"
                   value={heightMm}
-                  onChange={(e) => setHeightMm(parseInt(e.target.value) || 86)}
-                  className="w-full border border-stone-200 rounded-xl px-3 py-1.5 text-xs font-semibold"
+                  onChange={(e) => {
+                    setIsCustomSizeMode(true);
+                    setHeightMm(parseInt(e.target.value) || 86);
+                  }}
+                  className={`w-full border rounded-xl px-3 py-1.5 text-xs font-semibold transition focus:outline-none ${
+                    isCustomActive
+                      ? 'border-orange-400 ring-2 ring-orange-500/15 bg-orange-50/30'
+                      : 'border-stone-200'
+                  }`}
                 />
               </div>
             </div>
