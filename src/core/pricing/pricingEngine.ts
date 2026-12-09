@@ -264,16 +264,25 @@ export function calculateOrderPrice(params: {
   let tierSummary = `${qty} ảnh`;
 
   if (params.priceTiers && params.priceTiers.length > 0) {
-    // Template has its own dedicated quantity tiers
-    for (const tier of params.priceTiers) {
-      if (qty >= tier.minQty && (tier.maxQty === undefined || qty <= tier.maxQty)) {
-        unitBasePrice = tier.unitPrice;
-        tierSummary = tier.maxQty ? `Mốc ${tier.minQty}–${tier.maxQty} ảnh` : `Mốc ${tier.minQty}+ ảnh (Sỉ)`;
-        break;
+    // Template has its own dedicated quantity tiers (sorted by minQty ascending)
+    const sortedTiers = [...params.priceTiers].sort((a, b) => a.minQty - b.minQty);
+    const firstMin = sortedTiers[0].minQty;
+    if (qty < firstMin) {
+      unitBasePrice = params.customOverridePrice && params.customOverridePrice > 0
+        ? params.customOverridePrice
+        : sortedTiers[0].unitPrice;
+      tierSummary = `Giá lẻ (< ${firstMin} ảnh)`;
+    } else {
+      for (let i = sortedTiers.length - 1; i >= 0; i--) {
+        const tier = sortedTiers[i];
+        if (qty >= tier.minQty) {
+          unitBasePrice = tier.unitPrice;
+          tierSummary = i === sortedTiers.length - 1
+            ? `Từ ${tier.minQty}+ ảnh (Sỉ)`
+            : `Từ ${tier.minQty} ảnh`;
+          break;
+        }
       }
-    }
-    if (unitBasePrice === 0) {
-      unitBasePrice = params.priceTiers[params.priceTiers.length - 1].unitPrice;
     }
   } else if (params.customOverridePrice && params.customOverridePrice > 0) {
     unitBasePrice = params.customOverridePrice;

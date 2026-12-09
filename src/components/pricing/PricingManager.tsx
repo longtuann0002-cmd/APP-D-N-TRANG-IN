@@ -98,6 +98,13 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     onSavePriceSettings(updatedSettings);
   };
 
+  const buildDefaultTiers = (curPrice: number): PriceTier[] => [
+    { minQty: 30, maxQty: 99, unitPrice: Math.round(curPrice * 0.9 / 100) * 100 },
+    { minQty: 100, maxQty: 299, unitPrice: Math.round(curPrice * 0.8 / 100) * 100 },
+    { minQty: 300, maxQty: 999, unitPrice: Math.round(curPrice * 0.7 / 100) * 100 },
+    { minQty: 1000, unitPrice: Math.round(curPrice * 0.6 / 100) * 100 },
+  ];
+
   // Handle individual tier price update for a specific template
   const handleUpdateTemplateTier = (templateId: string, tierIndex: number, newPrice: number) => {
     const updated = templates.map(t => {
@@ -105,16 +112,10 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
         const curPrice = t.customPrice || 2000;
         const currentTiers: PriceTier[] = t.priceTiers && t.priceTiers.length === 4
           ? [...t.priceTiers]
-          : [
-              { minQty: 1, maxQty: 10, unitPrice: curPrice },
-              { minQty: 11, maxQty: 40, unitPrice: Math.round(curPrice * 0.9 / 100) * 100 },
-              { minQty: 41, maxQty: 140, unitPrice: Math.round(curPrice * 0.75 / 100) * 100 },
-              { minQty: 141, unitPrice: Math.round(curPrice * 0.65 / 100) * 100 },
-            ];
+          : buildDefaultTiers(curPrice);
         currentTiers[tierIndex] = { ...currentTiers[tierIndex], unitPrice: Math.max(0, newPrice) };
         const next = {
           ...t,
-          customPrice: tierIndex === 0 ? Math.max(0, newPrice) : t.customPrice,
           priceTiers: currentTiers
         };
         storageManager.saveTemplate(next);
@@ -125,34 +126,31 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     setTemplates(updated);
   };
 
-  // Handle tier quantity threshold update (tierIndex: 0, 1, or 2)
-  const handleUpdateTemplateTierMaxQty = (templateId: string, tierIndex: number, rawMax: number) => {
+  // Handle tier "Từ X ảnh" minQty update (tierIndex: 0..3)
+  const handleUpdateTemplateTierMinQty = (templateId: string, tierIndex: number, rawMin: number) => {
     const updated = templates.map(t => {
       if (t.id !== templateId) return t;
       const curPrice = t.customPrice || 2000;
       const tiers: PriceTier[] = t.priceTiers && t.priceTiers.length === 4
         ? t.priceTiers.map(item => ({ ...item }))
-        : [
-            { minQty: 1, maxQty: 10, unitPrice: curPrice },
-            { minQty: 11, maxQty: 40, unitPrice: Math.round(curPrice * 0.9 / 100) * 100 },
-            { minQty: 41, maxQty: 140, unitPrice: Math.round(curPrice * 0.75 / 100) * 100 },
-            { minQty: 141, unitPrice: Math.round(curPrice * 0.65 / 100) * 100 },
-          ];
+        : buildDefaultTiers(curPrice);
 
-      const prevMin = tierIndex === 0 ? 1 : (tiers[tierIndex].minQty || 1);
-      const nextMax = Math.max(prevMin, rawMax || prevMin);
-      tiers[tierIndex].maxQty = nextMax;
-
-      // Chain subsequent tiers cleanly so ranges never overlap or leave gaps
-      for (let i = tierIndex + 1; i < tiers.length; i++) {
-        const chainedMin = (tiers[i - 1].maxQty || 1) + 1;
-        tiers[i].minQty = chainedMin;
-        if (i < tiers.length - 1) {
-          tiers[i].maxQty = Math.max(chainedMin, tiers[i].maxQty || chainedMin + 10);
-        } else {
-          delete tiers[i].maxQty;
-        }
+      const minAllowed = tierIndex === 0 ? 2 : (tiers[tierIndex - 1].minQty + 1);
+      const nextMin = Math.max(minAllowed, rawMin || minAllowed);
+      tiers[tierIndex].minQty = nextMin;
+      if (tierIndex > 0) {
+        tiers[tierIndex - 1].maxQty = nextMin - 1;
       }
+
+      // Chain subsequent tiers cleanly so minQty stays strictly ascending
+      for (let i = tierIndex + 1; i < tiers.length; i++) {
+        const prevMin = tiers[i - 1].minQty;
+        if (tiers[i].minQty <= prevMin) {
+          tiers[i].minQty = prevMin + 10;
+        }
+        tiers[i - 1].maxQty = tiers[i].minQty - 1;
+      }
+      delete tiers[tiers.length - 1].maxQty;
 
       const next = { ...t, priceTiers: tiers };
       storageManager.saveTemplate(next);
@@ -166,15 +164,9 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     const updated = templates.map(t => {
       if (t.id === templateId) {
         const curPrice = t.customPrice || 2000;
-        const defaultTiers: PriceTier[] = [
-          { minQty: 1, maxQty: 10, unitPrice: curPrice },
-          { minQty: 11, maxQty: 40, unitPrice: Math.round(curPrice * 0.9 / 100) * 100 },
-          { minQty: 41, maxQty: 140, unitPrice: Math.round(curPrice * 0.75 / 100) * 100 },
-          { minQty: 141, unitPrice: Math.round(curPrice * 0.65 / 100) * 100 },
-        ];
         const next = {
           ...t,
-          priceTiers: enable ? (t.priceTiers && t.priceTiers.length === 4 ? t.priceTiers : defaultTiers) : undefined
+          priceTiers: enable ? (t.priceTiers && t.priceTiers.length === 4 ? t.priceTiers : buildDefaultTiers(curPrice)) : undefined
         };
         storageManager.saveTemplate(next);
         return next;
@@ -612,101 +604,51 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2.5">
-                              {/* Mốc 1 */}
-                              <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
-                                  <span>1 –</span>
-                                  <input
-                                    type="number"
-                                    min="1"
-                                    value={tpl.priceTiers![0]?.maxQty || 10}
-                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 0, parseInt(e.target.value, 10) || 1)}
-                                    className="w-10 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
-                                  />
-                                  <span>ảnh</span>
-                                </div>
-                                <div className="flex items-center">
-                                  <input
-                                    type="number"
-                                    step="100"
-                                    min="0"
-                                    value={tpl.priceTiers![0]?.unitPrice || 0}
-                                    onChange={(e) => handleUpdateTemplateTier(tpl.id, 0, parseInt(e.target.value) || 0)}
-                                    className="w-full font-mono font-black text-xs text-stone-900 outline-none"
-                                  />
-                                  <span className="text-[10px] text-stone-400 font-semibold">đ</span>
-                                </div>
-                              </div>
-
-                              {/* Mốc 2 */}
-                              <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
-                                  <span>{tpl.priceTiers![1]?.minQty || ((tpl.priceTiers![0]?.maxQty || 10) + 1)} –</span>
-                                  <input
-                                    type="number"
-                                    min={tpl.priceTiers![1]?.minQty || 11}
-                                    value={tpl.priceTiers![1]?.maxQty || 40}
-                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 1, parseInt(e.target.value, 10) || 11)}
-                                    className="w-10 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
-                                  />
-                                  <span>ảnh</span>
-                                </div>
-                                <div className="flex items-center">
-                                  <input
-                                    type="number"
-                                    step="100"
-                                    min="0"
-                                    value={tpl.priceTiers![1]?.unitPrice || 0}
-                                    onChange={(e) => handleUpdateTemplateTier(tpl.id, 1, parseInt(e.target.value) || 0)}
-                                    className="w-full font-mono font-black text-xs text-stone-900 outline-none"
-                                  />
-                                  <span className="text-[10px] text-stone-400 font-semibold">đ</span>
-                                </div>
-                              </div>
-
-                              {/* Mốc 3 */}
-                              <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
-                                  <span>{tpl.priceTiers![2]?.minQty || ((tpl.priceTiers![1]?.maxQty || 40) + 1)} –</span>
-                                  <input
-                                    type="number"
-                                    min={tpl.priceTiers![2]?.minQty || 41}
-                                    value={tpl.priceTiers![2]?.maxQty || 140}
-                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 2, parseInt(e.target.value, 10) || 41)}
-                                    className="w-11 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
-                                  />
-                                  <span>ảnh</span>
-                                </div>
-                                <div className="flex items-center">
-                                  <input
-                                    type="number"
-                                    step="100"
-                                    min="0"
-                                    value={tpl.priceTiers![2]?.unitPrice || 0}
-                                    onChange={(e) => handleUpdateTemplateTier(tpl.id, 2, parseInt(e.target.value) || 0)}
-                                    className="w-full font-mono font-black text-xs text-stone-900 outline-none"
-                                  />
-                                  <span className="text-[10px] text-stone-400 font-semibold">đ</span>
-                                </div>
-                              </div>
-
-                              {/* Mốc 4 (Sỉ) */}
-                              <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-300 shadow-2xs">
-                                <span className="text-[10px] font-bold text-emerald-800 block mb-1">
-                                  {(tpl.priceTiers![3]?.minQty || ((tpl.priceTiers![2]?.maxQty || 140) + 1))}+ ảnh (Sỉ)
-                                </span>
-                                <div className="flex items-center">
-                                  <input
-                                    type="number"
-                                    step="100"
-                                    min="0"
-                                    value={tpl.priceTiers![3]?.unitPrice || 0}
-                                    onChange={(e) => handleUpdateTemplateTier(tpl.id, 3, parseInt(e.target.value) || 0)}
-                                    className="w-full font-mono font-black text-xs text-emerald-950 outline-none bg-transparent"
-                                  />
-                                  <span className="text-[10px] text-emerald-600 font-bold">đ</span>
-                                </div>
-                              </div>
+                              {[0, 1, 2, 3].map((tierIdx) => {
+                                const defaultMins = [30, 100, 300, 1000];
+                                const tier = tpl.priceTiers![tierIdx];
+                                const isLast = tierIdx === 3;
+                                const minAllowed = tierIdx === 0 ? 2 : ((tpl.priceTiers![tierIdx - 1]?.minQty || defaultMins[tierIdx - 1]) + 1);
+                                return (
+                                  <div
+                                    key={tierIdx}
+                                    className={`p-2.5 rounded-xl shadow-2xs border ${
+                                      isLast
+                                        ? 'bg-emerald-50/70 border-emerald-300'
+                                        : 'bg-white border-amber-200/80'
+                                    }`}
+                                  >
+                                    <div className={`text-[10px] font-bold flex items-center gap-1 mb-1 ${isLast ? 'text-emerald-800' : 'text-stone-500'}`}>
+                                      <span>Từ</span>
+                                      <input
+                                        type="number"
+                                        min={minAllowed}
+                                        value={tier?.minQty || defaultMins[tierIdx]}
+                                        onChange={(e) => handleUpdateTemplateTierMinQty(tpl.id, tierIdx, parseInt(e.target.value, 10) || minAllowed)}
+                                        className={`w-12 px-1 py-0.2 rounded text-[10px] font-bold text-center focus:outline-none border ${
+                                          isLast
+                                            ? 'bg-white border-emerald-300 text-emerald-950 focus:border-emerald-600'
+                                            : 'bg-stone-50 border-stone-300 text-stone-900 focus:border-orange-500'
+                                        }`}
+                                      />
+                                      <span>ảnh</span>
+                                    </div>
+                                    <div className="flex items-center">
+                                      <input
+                                        type="number"
+                                        step="100"
+                                        min="0"
+                                        value={tier?.unitPrice || 0}
+                                        onChange={(e) => handleUpdateTemplateTier(tpl.id, tierIdx, parseInt(e.target.value) || 0)}
+                                        className={`w-full font-mono font-black text-xs outline-none bg-transparent ${
+                                          isLast ? 'text-emerald-950' : 'text-stone-900'
+                                        }`}
+                                      />
+                                      <span className={`text-[10px] font-bold ${isLast ? 'text-emerald-600' : 'text-stone-400'}`}>đ</span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </td>
                         </tr>

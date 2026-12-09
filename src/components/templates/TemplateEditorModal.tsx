@@ -52,20 +52,37 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
     return !!(template?.priceTiers && template.priceTiers.length > 0);
   });
   const [tier1, setTier1] = useState<number>(() => {
-    return template?.priceTiers?.[0]?.unitPrice || template?.customPrice || 2000;
+    const t0 = template?.priceTiers?.[0];
+    return t0 && t0.minQty > 1 ? t0.unitPrice : Math.round((template?.customPrice || 2000) * 0.9 / 100) * 100;
   });
   const [tier2, setTier2] = useState<number>(() => {
-    return template?.priceTiers?.[1]?.unitPrice || Math.round((template?.customPrice || 2000) * 0.9 / 100) * 100;
+    const t1 = template?.priceTiers?.[1];
+    return t1 ? t1.unitPrice : Math.round((template?.customPrice || 2000) * 0.8 / 100) * 100;
   });
   const [tier3, setTier3] = useState<number>(() => {
-    return template?.priceTiers?.[2]?.unitPrice || Math.round((template?.customPrice || 2000) * 0.75 / 100) * 100;
+    const t2 = template?.priceTiers?.[2];
+    return t2 ? t2.unitPrice : Math.round((template?.customPrice || 2000) * 0.7 / 100) * 100;
   });
   const [tier4, setTier4] = useState<number>(() => {
-    return template?.priceTiers?.[3]?.unitPrice || Math.round((template?.customPrice || 2000) * 0.65 / 100) * 100;
+    const t3 = template?.priceTiers?.[3];
+    return t3 ? t3.unitPrice : Math.round((template?.customPrice || 2000) * 0.6 / 100) * 100;
   });
-  const [tier1Max, setTier1Max] = useState<number>(() => template?.priceTiers?.[0]?.maxQty || 10);
-  const [tier2Max, setTier2Max] = useState<number>(() => template?.priceTiers?.[1]?.maxQty || 40);
-  const [tier3Max, setTier3Max] = useState<number>(() => template?.priceTiers?.[2]?.maxQty || 140);
+  const [tier1Min, setTier1Min] = useState<number>(() => {
+    const m = template?.priceTiers?.[0]?.minQty;
+    return m && m > 1 ? m : 30;
+  });
+  const [tier2Min, setTier2Min] = useState<number>(() => {
+    const m = template?.priceTiers?.[1]?.minQty;
+    return m && m > 15 ? m : 100;
+  });
+  const [tier3Min, setTier3Min] = useState<number>(() => {
+    const m = template?.priceTiers?.[2]?.minQty;
+    return m && m > 50 ? m : 300;
+  });
+  const [tier4Min, setTier4Min] = useState<number>(() => {
+    const m = template?.priceTiers?.[3]?.minQty;
+    return m && m > 150 ? m : 1000;
+  });
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const customWidthInputRef = useRef<HTMLInputElement | null>(null);
@@ -206,15 +223,16 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
   const handleSave = () => {
     if (!name.trim()) return;
 
-    const m1 = Math.max(1, tier1Max);
-    const m2 = Math.max(m1 + 1, tier2Max);
-    const m3 = Math.max(m2 + 1, tier3Max);
+    const m1 = Math.max(2, tier1Min);
+    const m2 = Math.max(m1 + 1, tier2Min);
+    const m3 = Math.max(m2 + 1, tier3Min);
+    const m4 = Math.max(m3 + 1, tier4Min);
 
     const finalPriceTiers: PriceTier[] | undefined = enableTieredPricing ? [
-      { minQty: 1, maxQty: m1, unitPrice: tier1 },
-      { minQty: m1 + 1, maxQty: m2, unitPrice: tier2 },
-      { minQty: m2 + 1, maxQty: m3, unitPrice: tier3 },
-      { minQty: m3 + 1, unitPrice: tier4 }
+      { minQty: m1, maxQty: m2 - 1, unitPrice: tier1 },
+      { minQty: m2, maxQty: m3 - 1, unitPrice: tier2 },
+      { minQty: m3, maxQty: m4 - 1, unitPrice: tier3 },
+      { minQty: m4, unitPrice: tier4 }
     ] : undefined;
 
     const saved: TemplateItem = {
@@ -920,7 +938,7 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                       <span>Bậc thang giá theo số lượng cho mẫu này</span>
                     </span>
                     <span className="text-[11px] text-stone-500">
-                      Tự động giảm giá theo số lượng ảnh (tự nhập mốc ảnh bên dưới)
+                      Dưới {tier1Min} ảnh dùng Giá lẻ ở trên; từ các mốc dưới đây tự động giảm giá
                     </span>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
@@ -931,10 +949,10 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                         const checked = e.target.checked;
                         setEnableTieredPricing(checked);
                         if (checked && tier1 === 0) {
-                          setTier1(customPrice);
-                          setTier2(Math.round(customPrice * 0.9 / 100) * 100);
-                          setTier3(Math.round(customPrice * 0.75 / 100) * 100);
-                          setTier4(Math.round(customPrice * 0.65 / 100) * 100);
+                          setTier1(Math.round(customPrice * 0.9 / 100) * 100);
+                          setTier2(Math.round(customPrice * 0.8 / 100) * 100);
+                          setTier3(Math.round(customPrice * 0.7 / 100) * 100);
+                          setTier4(Math.round(customPrice * 0.6 / 100) * 100);
                         }
                       }}
                       className="w-4 h-4 text-stone-900 rounded focus:ring-stone-500 cursor-pointer"
@@ -946,31 +964,26 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-stone-200/80">
                     <div>
                       <div className="text-[10px] text-stone-600 font-bold flex items-center gap-1 mb-1">
-                        <span>1 –</span>
+                        <span>Từ</span>
                         <input
                           type="number"
-                          min="1"
-                          value={tier1Max}
+                          min="2"
+                          value={tier1Min}
                           onChange={(e) => {
-                            const v = Math.max(1, parseInt(e.target.value, 10) || 1);
-                            setTier1Max(v);
-                            if (tier2Max <= v) setTier2Max(v + 10);
-                            if (tier3Max <= Math.max(tier2Max, v + 10)) setTier3Max(Math.max(tier2Max, v + 10) + 50);
+                            const v = Math.max(2, parseInt(e.target.value, 10) || 2);
+                            setTier1Min(v);
+                            if (tier2Min <= v) setTier2Min(v + 20);
                           }}
-                          className="w-10 px-1 py-0.2 bg-white border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
+                          className="w-11 px-1 py-0.2 bg-white border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
                         />
-                        <span>ảnh (Gốc)</span>
+                        <span>ảnh</span>
                       </div>
                       <div className="flex items-center bg-white border border-stone-200 rounded-lg px-2 py-1">
                         <input
                           type="number"
                           step="100"
                           value={tier1}
-                          onChange={(e) => {
-                            const val = parseInt(e.target.value) || 0;
-                            setTier1(val);
-                            setCustomPrice(val);
-                          }}
+                          onChange={(e) => setTier1(parseInt(e.target.value) || 0)}
                           className="w-full text-xs font-bold text-stone-900 outline-none"
                         />
                         <span className="text-[10px] text-stone-400">đ</span>
@@ -979,17 +992,17 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
 
                     <div>
                       <div className="text-[10px] text-stone-600 font-bold flex items-center gap-1 mb-1">
-                        <span>{tier1Max + 1} –</span>
+                        <span>Từ</span>
                         <input
                           type="number"
-                          min={tier1Max + 1}
-                          value={tier2Max}
+                          min={tier1Min + 1}
+                          value={tier2Min}
                           onChange={(e) => {
-                            const v = Math.max(tier1Max + 1, parseInt(e.target.value, 10) || tier1Max + 1);
-                            setTier2Max(v);
-                            if (tier3Max <= v) setTier3Max(v + 50);
+                            const v = Math.max(tier1Min + 1, parseInt(e.target.value, 10) || tier1Min + 1);
+                            setTier2Min(v);
+                            if (tier3Min <= v) setTier3Min(v + 50);
                           }}
-                          className="w-10 px-1 py-0.2 bg-white border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
+                          className="w-11 px-1 py-0.2 bg-white border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
                         />
                         <span>ảnh</span>
                       </div>
@@ -1007,14 +1020,15 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
 
                     <div>
                       <div className="text-[10px] text-stone-600 font-bold flex items-center gap-1 mb-1">
-                        <span>{tier2Max + 1} –</span>
+                        <span>Từ</span>
                         <input
                           type="number"
-                          min={tier2Max + 1}
-                          value={tier3Max}
+                          min={tier2Min + 1}
+                          value={tier3Min}
                           onChange={(e) => {
-                            const v = Math.max(tier2Max + 1, parseInt(e.target.value, 10) || tier2Max + 1);
-                            setTier3Max(v);
+                            const v = Math.max(tier2Min + 1, parseInt(e.target.value, 10) || tier2Min + 1);
+                            setTier3Min(v);
+                            if (tier4Min <= v) setTier4Min(v + 100);
                           }}
                           className="w-11 px-1 py-0.2 bg-white border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
                         />
@@ -1033,9 +1047,17 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                     </div>
 
                     <div>
-                      <label className="text-[10px] text-emerald-700 font-bold block mb-1">
-                        {tier3Max + 1}+ ảnh (Sỉ)
-                      </label>
+                      <div className="text-[10px] text-emerald-700 font-bold flex items-center gap-1 mb-1">
+                        <span>Từ</span>
+                        <input
+                          type="number"
+                          min={tier3Min + 1}
+                          value={tier4Min}
+                          onChange={(e) => setTier4Min(Math.max(tier3Min + 1, parseInt(e.target.value, 10) || tier3Min + 1))}
+                          className="w-12 px-1 py-0.2 bg-white border border-emerald-300 rounded text-[10px] font-bold text-emerald-900 text-center focus:outline-none focus:border-emerald-600"
+                        />
+                        <span>ảnh</span>
+                      </div>
                       <div className="flex items-center bg-emerald-50/50 border border-emerald-300 rounded-lg px-2 py-1">
                         <input
                           type="number"
