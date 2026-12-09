@@ -55,7 +55,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside 
-      className={`hidden md:flex relative h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-30 select-none ${
+      className={`hidden md:flex relative h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-40 select-none ${
         collapsed ? 'w-16' : 'w-56'
       }`}
     >
@@ -63,7 +63,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <button
         type="button"
         onClick={onToggleCollapse}
-        className="absolute -right-3 top-4 z-40 w-6 h-6 rounded-full bg-white border border-stone-200 shadow-sm text-stone-500 hover:text-stone-900 hover:border-stone-400 hover:scale-110 active:scale-95 flex items-center justify-center transition"
+        className="absolute -right-3 top-14 -translate-y-1/2 z-50 w-6 h-6 rounded-full bg-white border border-stone-200 shadow-sm text-stone-500 hover:text-stone-900 hover:border-stone-400 hover:scale-110 active:scale-95 flex items-center justify-center transition"
         title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
         aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
       >
