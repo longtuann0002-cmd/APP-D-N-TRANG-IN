@@ -125,6 +125,42 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
     setTemplates(updated);
   };
 
+  // Handle tier quantity threshold update (tierIndex: 0, 1, or 2)
+  const handleUpdateTemplateTierMaxQty = (templateId: string, tierIndex: number, rawMax: number) => {
+    const updated = templates.map(t => {
+      if (t.id !== templateId) return t;
+      const curPrice = t.customPrice || 2000;
+      const tiers: PriceTier[] = t.priceTiers && t.priceTiers.length === 4
+        ? t.priceTiers.map(item => ({ ...item }))
+        : [
+            { minQty: 1, maxQty: 10, unitPrice: curPrice },
+            { minQty: 11, maxQty: 40, unitPrice: Math.round(curPrice * 0.9 / 100) * 100 },
+            { minQty: 41, maxQty: 140, unitPrice: Math.round(curPrice * 0.75 / 100) * 100 },
+            { minQty: 141, unitPrice: Math.round(curPrice * 0.65 / 100) * 100 },
+          ];
+
+      const prevMin = tierIndex === 0 ? 1 : (tiers[tierIndex].minQty || 1);
+      const nextMax = Math.max(prevMin, rawMax || prevMin);
+      tiers[tierIndex].maxQty = nextMax;
+
+      // Chain subsequent tiers cleanly so ranges never overlap or leave gaps
+      for (let i = tierIndex + 1; i < tiers.length; i++) {
+        const chainedMin = (tiers[i - 1].maxQty || 1) + 1;
+        tiers[i].minQty = chainedMin;
+        if (i < tiers.length - 1) {
+          tiers[i].maxQty = Math.max(chainedMin, tiers[i].maxQty || chainedMin + 10);
+        } else {
+          delete tiers[i].maxQty;
+        }
+      }
+
+      const next = { ...t, priceTiers: tiers };
+      storageManager.saveTemplate(next);
+      return next;
+    });
+    setTemplates(updated);
+  };
+
   // Toggle tier pricing on / off for a template
   const handleToggleTiers = (templateId: string, enable: boolean) => {
     const updated = templates.map(t => {
@@ -576,9 +612,19 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                             </div>
 
                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2.5">
-                              {/* Mốc 1: 1 - 10 ảnh */}
+                              {/* Mốc 1 */}
                               <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <span className="text-[10px] font-bold text-stone-500 block mb-1">Mốc 1: 1 – 10 ảnh</span>
+                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
+                                  <span>1 –</span>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={tpl.priceTiers![0]?.maxQty || 10}
+                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 0, parseInt(e.target.value, 10) || 1)}
+                                    className="w-10 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
+                                  />
+                                  <span>ảnh</span>
+                                </div>
                                 <div className="flex items-center">
                                   <input
                                     type="number"
@@ -592,9 +638,19 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                                 </div>
                               </div>
 
-                              {/* Mốc 2: 11 - 40 ảnh */}
+                              {/* Mốc 2 */}
                               <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <span className="text-[10px] font-bold text-stone-500 block mb-1">Mốc 2: 11 – 40 ảnh</span>
+                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
+                                  <span>{tpl.priceTiers![1]?.minQty || ((tpl.priceTiers![0]?.maxQty || 10) + 1)} –</span>
+                                  <input
+                                    type="number"
+                                    min={tpl.priceTiers![1]?.minQty || 11}
+                                    value={tpl.priceTiers![1]?.maxQty || 40}
+                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 1, parseInt(e.target.value, 10) || 11)}
+                                    className="w-10 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
+                                  />
+                                  <span>ảnh</span>
+                                </div>
                                 <div className="flex items-center">
                                   <input
                                     type="number"
@@ -608,9 +664,19 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                                 </div>
                               </div>
 
-                              {/* Mốc 3: 41 - 140 ảnh */}
+                              {/* Mốc 3 */}
                               <div className="bg-white p-2.5 rounded-xl border border-amber-200/80 shadow-2xs">
-                                <span className="text-[10px] font-bold text-stone-500 block mb-1">Mốc 3: 41 – 140 ảnh</span>
+                                <div className="text-[10px] font-bold text-stone-500 flex items-center gap-1 mb-1">
+                                  <span>{tpl.priceTiers![2]?.minQty || ((tpl.priceTiers![1]?.maxQty || 40) + 1)} –</span>
+                                  <input
+                                    type="number"
+                                    min={tpl.priceTiers![2]?.minQty || 41}
+                                    value={tpl.priceTiers![2]?.maxQty || 140}
+                                    onChange={(e) => handleUpdateTemplateTierMaxQty(tpl.id, 2, parseInt(e.target.value, 10) || 41)}
+                                    className="w-11 px-1 py-0.2 bg-stone-50 border border-stone-300 rounded text-[10px] font-bold text-stone-900 text-center focus:outline-none focus:border-orange-500"
+                                  />
+                                  <span>ảnh</span>
+                                </div>
                                 <div className="flex items-center">
                                   <input
                                     type="number"
@@ -624,9 +690,11 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
                                 </div>
                               </div>
 
-                              {/* Mốc 4: 141+ ảnh (Sỉ) */}
+                              {/* Mốc 4 (Sỉ) */}
                               <div className="bg-emerald-50/70 p-2.5 rounded-xl border border-emerald-300 shadow-2xs">
-                                <span className="text-[10px] font-bold text-emerald-800 block mb-1">Mốc 4: 141+ ảnh (Sỉ)</span>
+                                <span className="text-[10px] font-bold text-emerald-800 block mb-1">
+                                  {(tpl.priceTiers![3]?.minQty || ((tpl.priceTiers![2]?.maxQty || 140) + 1))}+ ảnh (Sỉ)
+                                </span>
                                 <div className="flex items-center">
                                   <input
                                     type="number"
