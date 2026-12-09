@@ -245,6 +245,7 @@ export function App() {
       nameOrId: activeProject.layoutConfig.photoPresetId,
       subSlotLayout: activeProject.layoutConfig.subSlotLayout,
       customOverridePrice,
+      customLaminationPrice: matchingTpl?.laminationPrice,
       priceTiers: matchingTpl?.priceTiers
     });
     return result.totalPrice;

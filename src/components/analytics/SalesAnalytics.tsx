@@ -51,6 +51,7 @@ function getProjectAmount(p: Project): number {
     nameOrId: p.layoutConfig.photoPresetId,
     subSlotLayout: p.layoutConfig.subSlotLayout,
     customOverridePrice: p.layoutConfig.customPrice || matchingTpl?.customPrice,
+    customLaminationPrice: matchingTpl?.laminationPrice,
     priceTiers: matchingTpl?.priceTiers
   }).totalPrice;
 }

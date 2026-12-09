@@ -15,7 +15,7 @@ import {
 import { PAPER_PRESETS, PHOTO_SIZE_PRESETS } from '../../core/constants';
 import { computeLayout } from '../../core/layout/layoutEngine';
 import { storageManager } from '../../core/storage/storageManager';
-import { calculateOrderPrice } from '../../core/pricing/pricingEngine';
+import { calculateOrderPrice, getLaminationSurcharge } from '../../core/pricing/pricingEngine';
 import { QuantityInput } from '../common/QuantityInput';
 
 function getTemplatePatternCss(pattern?: string) {
@@ -288,9 +288,14 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
       nameOrId: selectedPhotoPresetId === '__custom__' ? customSizeName : (selectedTemplate?.name || selectedPhotoPresetId),
       subSlotLayout: selectedTemplate?.subSlotLayout,
       customOverridePrice: selectedTemplate?.customPrice,
+      customLaminationPrice: selectedTemplate?.laminationPrice,
       priceTiers: selectedTemplate?.priceTiers
     });
   }, [customPhotoW, customPhotoH, orderQty, paperFinish, lamination, selectedPhotoPresetId, customSizeName, selectedTemplate]);
+
+  const previewLaminationFee = selectedTemplate?.laminationPrice !== undefined
+    ? selectedTemplate.laminationPrice
+    : getLaminationSurcharge('plastic_matte', Math.max(1, orderQty));
 
   // Helper to compute capacity for a given preset on paper
   const computePresetCapacity = (presetId: string, customPaperCfg?: PaperConfig) => {
@@ -1343,7 +1348,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                   >
                     <div className="truncate">Ép plastic / Cán màng</div>
                     <div className={`text-[10px] font-normal ${lamination === 'plastic_matte' ? 'text-amber-300 font-bold' : 'text-stone-500'}`}>
-                      +{orderQty >= 50 ? '300' : '500'} đ/ảnh
+                      +{previewLaminationFee.toLocaleString('vi-VN')} đ/ảnh
                     </div>
                   </button>
                 </div>

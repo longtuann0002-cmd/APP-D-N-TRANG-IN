@@ -244,6 +244,7 @@ export function calculateOrderPrice(params: {
   paperFinish?: PaperFinishType;
   lamination?: LaminationType;
   customOverridePrice?: number;
+  customLaminationPrice?: number;
   priceTiers?: PriceTier[];
 }): {
   unitBasePrice: number;
@@ -287,7 +288,11 @@ export function calculateOrderPrice(params: {
     }
   }
 
-  const laminationSurcharge = getLaminationSurcharge(params.lamination, qty);
+  const laminationSurcharge = (params.lamination && params.lamination !== 'none')
+    ? (params.customLaminationPrice !== undefined && params.customLaminationPrice >= 0
+        ? params.customLaminationPrice
+        : getLaminationSurcharge(params.lamination, qty))
+    : 0;
   const totalUnitPrice = unitBasePrice + laminationSurcharge;
   const totalAmount = totalUnitPrice * qty;
 
