@@ -55,21 +55,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside 
-      className={`hidden md:flex relative h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-40 select-none ${
+      className={`hidden md:flex relative h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-30 select-none ${
         collapsed ? 'w-16' : 'w-56'
       }`}
     >
-      {/* Floating Edge Collapse/Expand Toggle Button */}
-      <button
-        type="button"
-        onClick={onToggleCollapse}
-        className="absolute -right-3 top-14 -translate-y-1/2 z-50 w-6 h-6 rounded-full bg-white border border-stone-200 shadow-sm text-stone-500 hover:text-stone-900 hover:border-stone-400 hover:scale-110 active:scale-95 flex items-center justify-center transition"
-        title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
-        aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
-      >
-        {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
-      </button>
-
       {/* Top Logo */}
       <div>
         <div className={`h-14 flex items-center border-b border-studio-border/60 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
@@ -206,6 +195,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Database className="w-4 h-4 shrink-0" />
             {!collapsed && <span className="text-[11px] font-medium">{isSupabaseConnected ? 'Cloud' : 'Cục bộ'}</span>}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="p-1.5 rounded-lg bg-white border border-stone-200/90 shadow-2xs text-stone-600 hover:text-stone-900 hover:border-stone-300 hover:bg-stone-50 active:scale-95 transition flex items-center justify-center"
+            title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+            aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+          >
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
           </button>
         </div>
       </div>
