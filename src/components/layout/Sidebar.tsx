@@ -55,13 +55,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <aside 
-      className={`hidden md:flex h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-30 select-none ${
+      className={`hidden md:flex relative h-screen bg-studio-sidebar border-r border-studio-border flex-col justify-between transition-all duration-300 z-30 select-none ${
         collapsed ? 'w-16' : 'w-56'
       }`}
     >
+      {/* Floating Edge Collapse/Expand Toggle Button */}
+      <button
+        type="button"
+        onClick={onToggleCollapse}
+        className="absolute -right-3 top-4 z-40 w-6 h-6 rounded-full bg-white border border-stone-200 shadow-sm text-stone-500 hover:text-stone-900 hover:border-stone-400 hover:scale-110 active:scale-95 flex items-center justify-center transition"
+        title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+        aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+      >
+        {collapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronLeft className="w-3.5 h-3.5" />}
+      </button>
+
       {/* Top Logo */}
       <div>
-        <div className="h-14 flex items-center px-4 border-b border-studio-border/60">
+        <div className={`h-14 flex items-center border-b border-studio-border/60 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           <div 
             className="flex items-center gap-2.5 cursor-pointer group" 
             onClick={onOpenEditLogo || (() => onSelectTab('orders'))}
@@ -95,14 +106,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 key={item.id}
                 onClick={() => onSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-all ${
+                className={`group relative w-full flex items-center py-2.5 rounded-lg text-sm font-medium transition-all ${
+                  collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+                } ${
                   isActive
                     ? 'bg-white text-stone-900 shadow-sm border border-stone-200/80 font-semibold'
                     : 'text-stone-600 hover:text-stone-900 hover:bg-stone-200/50'
                 }`}
-                title={collapsed ? item.label : undefined}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-brand-600' : 'text-stone-500'}`} />
+                {collapsed && item.badge !== undefined && (
+                  <span className="absolute top-1 right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-stone-900 text-white text-[9px] font-bold flex items-center justify-center">
+                    {item.badge}
+                  </span>
+                )}
+                {collapsed && (
+                  <span className="pointer-events-none opacity-0 group-hover:opacity-100 absolute left-full ml-2.5 px-2.5 py-1 rounded-md bg-stone-900 text-white text-xs font-semibold whitespace-nowrap shadow-lg transition-opacity z-50">
+                    {item.label}
+                  </span>
+                )}
                 {!collapsed && (
                   <div className="flex items-center justify-between w-full">
                     <span>{item.label}</span>
@@ -124,7 +146,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Bottom Section */}
       <div className="p-2 border-t border-studio-border/60 space-y-2">
         {/* Studio Info / User card */}
-        {!collapsed && (
+        {collapsed ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="relative w-9 h-9 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs flex items-center justify-center shadow-xs transition active:scale-95"
+              title={currentUser ? `${currentUser.fullName} (${currentUser.isCloud ? 'Cloud' : 'Offline'})` : 'Nhấn để đăng nhập tiệm'}
+            >
+              <span>{currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'C'}</span>
+              <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
+                currentUser ? (currentUser.isCloud ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-stone-400'
+              }`} />
+            </button>
+          </div>
+        ) : (
           <div 
             onClick={onOpenAuth}
             className="bg-stone-50 hover:bg-stone-100/90 border border-stone-200/80 rounded-xl p-2.5 cursor-pointer transition group shadow-2xs"
@@ -149,33 +185,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* Action icons */}
-        <div className={`flex items-center pt-1 ${collapsed ? 'flex-col gap-1' : 'justify-between'}`}>
+        <div className={`flex items-center pt-1 ${collapsed ? 'flex-col gap-1' : 'justify-between px-1'}`}>
           <button
             onClick={onOpenCalibration}
-            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 rounded-md transition"
+            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 rounded-md transition flex items-center gap-1.5 text-xs"
             title="Căn lề máy in"
           >
-            <Printer className="w-4 h-4" />
+            <Printer className="w-4 h-4 shrink-0" />
+            {!collapsed && <span className="text-[11px] font-medium">Máy in</span>}
           </button>
 
           <button
             onClick={onOpenAuth}
-            className={`p-1.5 rounded-md transition flex items-center gap-1 ${
+            className={`p-1.5 rounded-md transition flex items-center gap-1 text-xs ${
               isSupabaseConnected 
                 ? 'text-emerald-600 hover:bg-emerald-50' 
                 : 'text-stone-500 hover:text-stone-900 hover:bg-stone-200/60'
             }`}
             title={isSupabaseConnected ? 'Đã kết nối Supabase Cloud' : 'Chế độ lưu trữ Offline / Cấu hình Cloud'}
           >
-            <Database className="w-4 h-4" />
-          </button>
-
-          <button
-            onClick={onToggleCollapse}
-            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 rounded-md transition"
-            title={collapsed ? 'Mở rộng menu' : 'Thu gọn menu'}
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+            <Database className="w-4 h-4 shrink-0" />
+            {!collapsed && <span className="text-[11px] font-medium">{isSupabaseConnected ? 'Cloud' : 'Cục bộ'}</span>}
           </button>
         </div>
       </div>

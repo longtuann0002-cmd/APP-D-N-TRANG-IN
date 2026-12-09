@@ -45,16 +45,23 @@ import { EditLogoModal } from './components/brand/EditLogoModal';
 export function App() {
   // Navigation (mặc định vào giao diện chính Đơn hàng khi mở app hoặc F5)
   const [activeTab, setActiveTab] = useState<ActiveTab>('orders');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  // Tự động ẩn gọn Sidebar ở tất cả các mục khác, chỉ mở rộng ra khi ở mục Đơn hàng
-  useEffect(() => {
-    if (activeTab === 'orders') {
-      setSidebarCollapsed(false);
-    } else {
-      setSidebarCollapsed(true);
+  const [userSidebarCollapsed, setUserSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('caos_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
     }
-  }, [activeTab]);
+  });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(userSidebarCollapsed);
+
+  // Chỉ tự động thu gọn khi vào Trình chỉnh sửa (Editor), các màn quản lý giữ đúng lựa chọn của người dùng
+  useEffect(() => {
+    if (activeTab === 'editor') {
+      setSidebarCollapsed(true);
+    } else {
+      setSidebarCollapsed(userSidebarCollapsed);
+    }
+  }, [activeTab, userSidebarCollapsed]);
 
   // App Data
   const [projects, setProjects] = useState<Project[]>(() => {
@@ -1043,7 +1050,16 @@ export function App() {
         }}
         orderCount={projects.length}
         collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        onToggleCollapse={() => {
+          const next = !sidebarCollapsed;
+          setSidebarCollapsed(next);
+          if (activeTab !== 'editor') {
+            setUserSidebarCollapsed(next);
+            try {
+              localStorage.setItem('caos_sidebar_collapsed', String(next));
+            } catch {}
+          }
+        }}
         onOpenCalibration={() => setIsCalibrationModalOpen(true)}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         isSupabaseConnected={supabaseConnected}
