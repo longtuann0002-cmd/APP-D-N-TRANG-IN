@@ -33,13 +33,22 @@ function openDB(): Promise<IDBDatabase> {
  */
 export async function savePhotoBlob(id: string, blob: Blob): Promise<void> {
   try {
+    // iOS Safari WebKit often fails or evicts File references stored in IndexedDB across app restarts.
+    // Converting to a pure Blob backed by an ArrayBuffer ensures durable storage on iOS.
+    let safeBlob = blob;
+    if (typeof File !== 'undefined' && blob instanceof File) {
+      const buffer = await blob.arrayBuffer();
+      safeBlob = new Blob([buffer], { type: blob.type || 'image/jpeg' });
+    }
+
     const db = await openDB();
     return new Promise((resolve, reject) => {
       const transaction = db.transaction(STORE_NAME, 'readwrite');
       const store = transaction.objectStore(STORE_NAME);
-      const request = store.put(blob, id);
+      const request = store.put(safeBlob, id);
 
-      request.onsuccess = () => resolve();
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error || request.error);
       request.onerror = () => reject(request.error);
     });
   } catch (err) {

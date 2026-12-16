@@ -262,16 +262,40 @@ export function App() {
 
   const [syncVersion, setSyncVersion] = useState(0);
 
-  // Restore photos from IndexedDB (or Cloud preview fallback) on project change or after cloud sync
+  // Restore photos from IndexedDB (or Cloud preview / embedded thumbnail fallback) on project change, cloud sync, or iOS app resume
   useEffect(() => {
-    if (activeProject && activeProject.photos.length > 0) {
-      restoreProjectPhotos(activeProject.photos).then(restored => {
-        const hasChanged = restored.some((p, i) => p.url !== activeProject.photos[i]?.url);
+    let cancelled = false;
+    const runRestore = () => {
+      const current = activeProjectRef.current;
+      if (!current || current.photos.length === 0) return;
+      const targetId = current.id;
+      restoreProjectPhotos(current.photos).then(restored => {
+        if (cancelled) return;
+        const latest = activeProjectRef.current;
+        if (!latest || latest.id !== targetId) return;
+        const hasChanged = restored.some((p, i) => p.url !== latest.photos[i]?.url);
         if (hasChanged) {
-          setActiveProject(prev => prev && prev.id === activeProject.id ? { ...prev, photos: restored } : prev);
+          const updatedProj = { ...latest, photos: restored };
+          activeProjectRef.current = updatedProj;
+          setActiveProject(updatedProj);
         }
       });
-    }
+    };
+
+    runRestore();
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        runRestore();
+      }
+    };
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('pageshow', runRestore);
+    return () => {
+      cancelled = true;
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('pageshow', runRestore);
+    };
   }, [activeProject?.id, syncVersion]);
 
   // Undo / Redo history stack

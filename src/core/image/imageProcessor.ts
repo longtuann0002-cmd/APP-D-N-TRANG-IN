@@ -38,21 +38,29 @@ export async function processUploadedFile(file: File): Promise<PhotoItem> {
   const photoId = 'photo-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
   const url = URL.createObjectURL(file);
 
-  // Persist blob in IndexedDB asynchronously without blocking UI display
-  savePhotoBlob(photoId, file).catch((err) => {
+  // Persist blob in IndexedDB and await completion so iOS Safari doesn't drop it on quick app exit
+  const savePromise = savePhotoBlob(photoId, file).catch((err) => {
     console.warn('Could not save photo blob to IndexedDB:', err);
   });
 
-  // Read EXIF orientation and image dimensions in parallel
+  // Read EXIF orientation and image dimensions + tiny fallback thumbnail in parallel
   const exifPromise = getExifRotationDegrees(file);
-  const imgPromise = new Promise<{ naturalWidth: number; naturalHeight: number }>((resolve, reject) => {
+  const imgPromise = new Promise<{ naturalWidth: number; naturalHeight: number; thumbnailUrl?: string }>((resolve, reject) => {
     const img = new Image();
-    img.onload = () => resolve({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+    img.onload = () => {
+      let thumbnailUrl: string | undefined;
+      try {
+        thumbnailUrl = createThumbnail(img, 180, 0.6);
+      } catch {
+        thumbnailUrl = undefined;
+      }
+      resolve({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight, thumbnailUrl });
+    };
     img.onerror = () => reject(new Error(`Không thể đọc file ảnh: ${file.name}`));
     img.src = url;
   });
 
-  const [exifRotation, dims] = await Promise.all([exifPromise, imgPromise]);
+  const [exifRotation, dims] = await Promise.all([exifPromise, imgPromise, savePromise]);
   let width = dims.naturalWidth;
   let height = dims.naturalHeight;
 
@@ -66,6 +74,7 @@ export async function processUploadedFile(file: File): Promise<PhotoItem> {
     id: photoId,
     file,
     url,
+    thumbnailUrl: dims.thumbnailUrl,
     originalName: file.name,
     widthPx: width,
     heightPx: height,
@@ -78,16 +87,16 @@ export async function processUploadedFile(file: File): Promise<PhotoItem> {
 
 /**
  * Restores live blob URLs for photos from IndexedDB (full print quality),
- * or falls back to lightweight cloud preview URL if opened on another device.
+ * or falls back to lightweight cloud preview URL / embedded thumbnail if needed.
  */
 export async function restoreProjectPhotos(photos: PhotoItem[]): Promise<PhotoItem[]> {
   return Promise.all(
     photos.map(async (photo) => {
-      if (!photo.url || photo.url.startsWith('blob:')) {
+      if (!photo.url || photo.url.startsWith('blob:') || photo.url.startsWith('data:')) {
         const blob = await getPhotoBlob(photo.id);
         if (blob) {
           const freshUrl = URL.createObjectURL(blob);
-          const restoredFile = photo.file || (blob instanceof File ? blob : new File([blob], photo.originalName, { type: blob.type }));
+          const restoredFile = photo.file || (blob instanceof File ? blob : new File([blob], photo.originalName, { type: blob.type || 'image/jpeg' }));
           return {
             ...photo,
             url: freshUrl,
@@ -100,6 +109,14 @@ export async function restoreProjectPhotos(photos: PhotoItem[]): Promise<PhotoIt
           return {
             ...photo,
             url: photo.cloudUrl,
+            status: 'ready'
+          };
+        }
+        // Last resort -> embedded lightweight thumbnail so iOS Safari never shows broken [?]
+        if (photo.thumbnailUrl && photo.url !== photo.thumbnailUrl) {
+          return {
+            ...photo,
+            url: photo.thumbnailUrl,
             status: 'ready'
           };
         }
@@ -169,7 +186,7 @@ export async function createCloudPreviewBlob(file: File, maxDim: number = 900): 
 /**
  * Creates a scaled thumbnail data URL for lightweight rendering
  */
-export function createThumbnail(img: HTMLImageElement, maxDim: number = 300): string {
+export function createThumbnail(img: HTMLImageElement, maxDim: number = 300, quality: number = 0.85): string {
   const canvas = document.createElement('canvas');
   let { width, height } = img;
 
@@ -192,7 +209,7 @@ export function createThumbnail(img: HTMLImageElement, maxDim: number = 300): st
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, width, height);
-    return canvas.toDataURL('image/jpeg', 0.85);
+    return canvas.toDataURL('image/jpeg', quality);
   }
   return img.src;
 }
