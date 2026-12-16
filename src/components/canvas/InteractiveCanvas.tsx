@@ -427,6 +427,107 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
     };
   }, [isDraggingInline, onUpdatePhotoCrop]);
 
+  const lastTouchTapRef = useRef<{ time: number; slotId: string | null }>({ time: 0, slotId: null });
+  const pinchInlineRef = useRef<{
+    startDist: number;
+    startScale: number;
+    startMidX: number;
+    startMidY: number;
+    startOffX: number;
+    startOffY: number;
+    widthPx: number;
+    heightPx: number;
+    photo: PhotoItem;
+    baseCrop: PhotoCropSettings;
+  } | null>(null);
+  const [isPinchingInline, setIsPinchingInline] = useState(false);
+
+  const beginInlinePinch = (t1: React.Touch, t2: React.Touch): boolean => {
+    if (!inlineCropSlotId || !onUpdatePhotoCrop) return false;
+    const details = getSlotDetailsById(inlineCropSlotId);
+    if (!details) return false;
+
+    const startDist = Math.max(12, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+    const current = details.photo.cropSettings || {
+      mode: (details.photo.cropMode || layoutConfig.cropMode || 'fill') as 'fill' | 'fit',
+      scale: 1,
+      offsetX: 0,
+      offsetY: 0
+    };
+
+    inlineDragRef.current = null;
+    setIsDraggingInline(false);
+
+    pinchInlineRef.current = {
+      startDist,
+      startScale: current.scale ?? 1,
+      startMidX: (t1.clientX + t2.clientX) / 2,
+      startMidY: (t1.clientY + t2.clientY) / 2,
+      startOffX: current.offsetX || 0,
+      startOffY: current.offsetY || 0,
+      widthPx: Math.max(10, details.widthPx),
+      heightPx: Math.max(10, details.heightPx),
+      photo: details.photo,
+      baseCrop: current
+    };
+    setIsPinchingInline(true);
+    return true;
+  };
+
+  useEffect(() => {
+    if (!isPinchingInline) return;
+
+    const computePinchCrop = (t1: Touch, t2: Touch): PhotoCropSettings | null => {
+      const p = pinchInlineRef.current;
+      if (!p) return null;
+      const currDist = Math.max(8, Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY));
+      const nextScale = Math.max(0.3, Math.min(4.0, Math.round(p.startScale * (currDist / p.startDist) * 100) / 100));
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      const dx = midX - p.startMidX;
+      const dy = midY - p.startMidY;
+      const nextX = Math.max(-150, Math.min(150, p.startOffX + (dx / p.widthPx) * 100));
+      const nextY = Math.max(-150, Math.min(150, p.startOffY + (dy / p.heightPx) * 100));
+      return {
+        ...p.baseCrop,
+        mode: 'custom',
+        scale: nextScale,
+        offsetX: Math.round(nextX * 10) / 10,
+        offsetY: Math.round(nextY * 10) / 10
+      };
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 && onUpdatePhotoCrop) {
+        e.preventDefault();
+        const crop = computePinchCrop(e.touches[0], e.touches[1]);
+        const p = pinchInlineRef.current;
+        if (crop && p) {
+          onUpdatePhotoCrop(p.photo.id, crop, false);
+        }
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        const p = pinchInlineRef.current;
+        if (p && onUpdatePhotoCrop) {
+          const lastCrop = p.photo.cropSettings || p.baseCrop;
+          onUpdatePhotoCrop(p.photo.id, lastCrop, true);
+        }
+        pinchInlineRef.current = null;
+        setIsPinchingInline(false);
+      }
+    };
+
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    window.addEventListener('touchend', onTouchEnd);
+    return () => {
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
+    };
+  }, [isPinchingInline, onUpdatePhotoCrop]);
+
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (isDraggingInline) return;
     onSelectPage(pageIndex);
@@ -518,17 +619,34 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
             }
           }}
           onTouchStart={(e) => {
+            if (e.touches.length === 2 && beginInlinePinch(e.touches[0], e.touches[1])) {
+              e.stopPropagation();
+              return;
+            }
             if (e.touches.length === 1 && beginInlineDrag(e.touches[0].clientX, e.touches[0].clientY)) {
               e.stopPropagation();
             }
           }}
           onTouchEnd={(e) => {
-            if (isDraggingInline) return;
+            if (isDraggingInline || isPinchingInline) return;
             if (e.changedTouches && e.changedTouches.length > 0) {
               const touch = e.changedTouches[0];
               onSelectPage(pageIndex);
               const slotId = getSlotAtPoint(touch.clientX, touch.clientY);
               onSelectSlot(slotId);
+
+              // Reliable touch double-tap detection (< 320ms on the same slot)
+              const now = Date.now();
+              if (
+                slotId &&
+                lastTouchTapRef.current.slotId === slotId &&
+                now - lastTouchTapRef.current.time < 320
+              ) {
+                onDoubleClickSlot?.(slotId);
+                lastTouchTapRef.current = { time: 0, slotId: null };
+              } else {
+                lastTouchTapRef.current = { time: now, slotId };
+              }
             }
           }}
           onMouseMove={handleMouseMove}
@@ -536,10 +654,10 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
           onDragOver={handleDragOver}
           onDragLeave={() => onDragOverSlot(null)}
           onDrop={handleDrop}
-          className={`${inlineCropSlotId ? 'cursor-move' : 'cursor-pointer'} touch-manipulation`}
+          className={`${inlineCropSlotId ? 'cursor-move touch-none' : 'cursor-pointer touch-manipulation'}`}
         />
 
-        {/* Canva-style 4-corner resize handles for inline image adjustment */}
+        {/* Canva-style 4-corner resize handles for inline image adjustment (36x36px touch hit area) */}
         {inlineImageBox && (
           <div
             className="pointer-events-none absolute border-2 border-dashed border-orange-500/90 z-10"
@@ -551,10 +669,10 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
             }}
           >
             {[
-              { pos: '-top-2 -left-2', cursor: 'cursor-nwse-resize' },
-              { pos: '-top-2 -right-2', cursor: 'cursor-nesw-resize' },
-              { pos: '-bottom-2 -left-2', cursor: 'cursor-nesw-resize' },
-              { pos: '-bottom-2 -right-2', cursor: 'cursor-nwse-resize' },
+              { pos: '-top-[18px] -left-[18px]', cursor: 'cursor-nwse-resize' },
+              { pos: '-top-[18px] -right-[18px]', cursor: 'cursor-nesw-resize' },
+              { pos: '-bottom-[18px] -left-[18px]', cursor: 'cursor-nesw-resize' },
+              { pos: '-bottom-[18px] -right-[18px]', cursor: 'cursor-nwse-resize' },
             ].map((corner, idx) => (
               <div
                 key={idx}
@@ -569,9 +687,11 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
                     beginCornerResize(e.touches[0].clientX, e.touches[0].clientY);
                   }
                 }}
-                className={`pointer-events-auto absolute ${corner.pos} w-4 h-4 rounded-full bg-white border-[2.5px] border-orange-500 shadow-md hover:scale-125 active:scale-125 transition-transform ${corner.cursor}`}
+                className={`pointer-events-auto absolute ${corner.pos} w-9 h-9 flex items-center justify-center touch-none group ${corner.cursor}`}
                 title="Kéo góc để phóng to / thu nhỏ ảnh"
-              />
+              >
+                <span className="w-4 h-4 rounded-full bg-white border-[2.5px] border-orange-500 shadow-md group-hover:scale-125 group-active:scale-125 transition-transform" />
+              </div>
             ))}
           </div>
         )}
