@@ -209,7 +209,37 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
     printerOffsetY: 0
   }), [paperSizeId, customPaperW, customPaperH]);
 
+  const isUsingCustomSize = isCustomSizeOpen || selectedPhotoPresetId === '__custom__';
+
   const layoutConfig: LayoutConfig = useMemo(() => {
+    if (isUsingCustomSize) {
+      const customStyle = customBottomMm > 0 ? 'polaroid' : (customBorderMm > 0 ? 'thin' : 'none');
+      return {
+        mode: layoutMode,
+        photoPresetId: '__custom__',
+        customWidthMm: customPhotoW,
+        customHeightMm: customPhotoH,
+        lockAspectRatio: true,
+        aspectRatio: customPhotoW / customPhotoH,
+        gapX: 0,
+        gapY: 0,
+        cropMode: 'fill',
+        borderStyle: customStyle,
+        borderWidthMm: customBorderMm,
+        borderTopMm: customBorderMm,
+        polaroidBottomMm: customBottomMm,
+        cutLineStyle: 'solid',
+        algorithm: layoutMode === 'multi' ? 'optimal-maxrects' : 'grid',
+        allowRotation,
+        preserveOrder: true,
+        multiSizes,
+        subSlotLayout: 'single',
+        bgHex: '#ffffff',
+        paperFinish,
+        lamination
+      };
+    }
+
     const effectiveBorderStyle = selectedTemplate?.borderStyle || borderStyle;
     const bWidth = selectedTemplate?.borderWidthMm !== undefined 
       ? selectedTemplate.borderWidthMm 
@@ -250,7 +280,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
       paperFinish,
       lamination
     };
-  }, [layoutMode, selectedPhotoPresetId, customPhotoW, customPhotoH, borderStyle, selectedTemplate, multiSizes, allowRotation, paperFinish, lamination]);
+  }, [isUsingCustomSize, customBorderMm, customBottomMm, layoutMode, selectedPhotoPresetId, customPhotoW, customPhotoH, borderStyle, selectedTemplate, multiSizes, allowRotation, paperFinish, lamination]);
 
   // Capacity layout — fills a full sheet without photoCount limit, used ONLY for preview
   const capacityLayoutResult = useMemo(() => {
@@ -279,21 +309,31 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   // Real-time pricing calculation based on Template custom price + per-template tiers + lamination
   const orderQty = layoutMode === 'single' ? photoCount : layoutResult.totalSlots;
   const currentPricing = useMemo(() => {
+    if (isUsingCustomSize) {
+      return calculateOrderPrice({
+        widthMm: customPhotoW,
+        heightMm: customPhotoH,
+        quantity: Math.max(1, orderQty),
+        paperFinish,
+        lamination,
+        nameOrId: customSizeName.trim() || `${customPhotoW}x${customPhotoH}mm`
+      });
+    }
     return calculateOrderPrice({
       widthMm: customPhotoW,
       heightMm: customPhotoH,
       quantity: Math.max(1, orderQty),
       paperFinish,
       lamination,
-      nameOrId: selectedPhotoPresetId === '__custom__' ? customSizeName : (selectedTemplate?.name || selectedPhotoPresetId),
+      nameOrId: selectedTemplate?.name || selectedPhotoPresetId,
       subSlotLayout: selectedTemplate?.subSlotLayout,
       customOverridePrice: selectedTemplate?.customPrice,
       customLaminationPrice: selectedTemplate?.laminationPrice,
       priceTiers: selectedTemplate?.priceTiers
     });
-  }, [customPhotoW, customPhotoH, orderQty, paperFinish, lamination, selectedPhotoPresetId, customSizeName, selectedTemplate]);
+  }, [isUsingCustomSize, customPhotoW, customPhotoH, orderQty, paperFinish, lamination, selectedPhotoPresetId, customSizeName, selectedTemplate]);
 
-  const previewLaminationFee = selectedTemplate?.laminationPrice !== undefined
+  const previewLaminationFee = !isUsingCustomSize && selectedTemplate?.laminationPrice !== undefined
     ? selectedTemplate.laminationPrice
     : getLaminationSurcharge('plastic_matte', Math.max(1, orderQty));
 
@@ -1035,42 +1075,55 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                   })()}
                 </div>
 
-                {/* Thông tin mẫu đang chọn */}
-                <div className="mb-3 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-2">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                    <span className="text-emerald-950 font-bold">{currentPresetName}</span>
-                    <span className="text-emerald-700 font-mono text-[11px]">({customPhotoW}×{customPhotoH} mm)</span>
-                    <span className="text-stone-300">•</span>
-                    <span className="text-emerald-800 text-[11px]">
-                      {selectedTemplate.subSlotLayout === 'strip-4'
-                        ? 'Dải 4 ảnh Photobooth'
-                        : selectedTemplate.subSlotLayout === 'strip-3'
-                        ? 'Dải 3 ảnh Photobooth'
-                        : selectedTemplate.subSlotLayout === 'strip-2'
-                        ? 'Dải 2 ảnh Photobooth'
-                        : selectedTemplate.subSlotLayout === 'grid-2x2'
-                        ? 'Lưới 4 ảnh 2×2 Photobooth'
-                        : selectedTemplate.borderStyle === 'polaroid' 
-                        ? `Polaroid chân ${selectedTemplate.polaroidBottomMm || 12}mm` 
-                        : selectedTemplate.borderStyle === 'thin' 
-                        ? 'Viền mỏng đều' 
-                        : selectedTemplate.borderStyle === 'asymmetric'
-                        ? 'Viền 1 cạnh (Lề sổ tay)'
-                        : selectedTemplate.borderStyle === 'custom' 
-                        ? 'Viền hoa văn' 
-                        : 'Không viền (Full bleed)'}
-                    </span>
+                {/* Thông tin mẫu đang chọn (ẩn khi đang dùng khổ tùy chỉnh riêng) */}
+                {!isUsingCustomSize ? (
+                  <div className="mb-3 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                      <span className="text-emerald-950 font-bold">{currentPresetName}</span>
+                      <span className="text-emerald-700 font-mono text-[11px]">({customPhotoW}×{customPhotoH} mm)</span>
+                      <span className="text-stone-300">•</span>
+                      <span className="text-emerald-800 text-[11px]">
+                        {selectedTemplate.subSlotLayout === 'strip-4'
+                          ? 'Dải 4 ảnh Photobooth'
+                          : selectedTemplate.subSlotLayout === 'strip-3'
+                          ? 'Dải 3 ảnh Photobooth'
+                          : selectedTemplate.subSlotLayout === 'strip-2'
+                          ? 'Dải 2 ảnh Photobooth'
+                          : selectedTemplate.subSlotLayout === 'grid-2x2'
+                          ? 'Lưới 4 ảnh 2×2 Photobooth'
+                          : selectedTemplate.borderStyle === 'polaroid' 
+                          ? `Polaroid chân ${selectedTemplate.polaroidBottomMm || 12}mm` 
+                          : selectedTemplate.borderStyle === 'thin' 
+                          ? 'Viền mỏng đều' 
+                          : selectedTemplate.borderStyle === 'asymmetric'
+                          ? 'Viền 1 cạnh (Lề sổ tay)'
+                          : selectedTemplate.borderStyle === 'custom' 
+                          ? 'Viền hoa văn' 
+                          : 'Không viền (Full bleed)'}
+                      </span>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <span className="font-extrabold text-emerald-800 text-xs block">
+                        {currentPricing.unitPrice.toLocaleString('vi-VN')} đ/ảnh
+                      </span>
+                      <span className="text-[10px] text-emerald-700 font-semibold block">
+                        {currentPricing.tierSummary}
+                      </span>
+                    </div>
                   </div>
-                  <div className="text-right shrink-0">
-                    <span className="font-extrabold text-emerald-800 text-xs block">
+                ) : (
+                  <div className="mb-3 p-2.5 bg-amber-50/90 border border-amber-200/90 rounded-2xl flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                      <span className="text-amber-950 font-bold">Khổ tùy chỉnh độc lập</span>
+                      <span className="text-amber-700 font-mono text-[11px]">({customPhotoW}×{customPhotoH} mm)</span>
+                    </div>
+                    <span className="font-extrabold text-amber-800 text-xs shrink-0">
                       {currentPricing.unitPrice.toLocaleString('vi-VN')} đ/ảnh
                     </span>
-                    <span className="text-[10px] text-emerald-700 font-semibold block">
-                      {currentPricing.tierSummary}
-                    </span>
                   </div>
-                </div>
+                )}
 
                 {/* Link Nhập/Đóng khổ tùy chỉnh */}
                 <div className="pt-1">
@@ -1080,7 +1133,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     className="flex items-center gap-1.5 text-xs font-bold text-stone-800 hover:text-stone-900"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
-                    <span>{isCustomSizeOpen ? '✎ Đóng khổ tùy chỉnh' : '✎ Nhập khổ tùy chỉnh (mm, cm, inch)'}</span>
+                    <span>{isCustomSizeOpen ? 'Đóng khổ tùy chỉnh' : 'Nhập khổ tùy chỉnh (mm, cm, inch)'}</span>
                   </button>
 
                   {isCustomSizeOpen && (
