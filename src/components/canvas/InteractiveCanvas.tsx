@@ -1161,6 +1161,64 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
     };
   }, []); // no dependencies — reads live values via refs
 
+  const scaleRef = useRef(scale);
+  useEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
+
+  // Mobile 2-finger pinch-to-zoom for the sheet viewport (when not inline-cropping a photo)
+  useEffect(() => {
+    const el = viewportRef.current;
+    if (!el) return;
+
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let isPinchingSheet = false;
+
+    const getTouchDist = (t1: Touch, t2: Touch) =>
+      Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length === 2 && !inlineCropSlotIdRef.current) {
+        pinchStartDist = Math.max(12, getTouchDist(e.touches[0], e.touches[1]));
+        pinchStartScale = scaleRef.current;
+        isPinchingSheet = true;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (!isPinchingSheet || e.touches.length !== 2) return;
+      if (inlineCropSlotIdRef.current) {
+        isPinchingSheet = false;
+        return;
+      }
+      e.preventDefault();
+      const dist = Math.max(12, getTouchDist(e.touches[0], e.touches[1]));
+      const nextScale = Math.max(
+        0.5,
+        Math.min(6.0, Math.round(pinchStartScale * (dist / pinchStartDist) * 100) / 100)
+      );
+      setScale(nextScale);
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length < 2) {
+        isPinchingSheet = false;
+      }
+    };
+
+    el.addEventListener('touchstart', onTouchStart, { passive: true });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
+    el.addEventListener('touchcancel', onTouchEnd);
+    return () => {
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
+      el.removeEventListener('touchcancel', onTouchEnd);
+    };
+  }, [setScale]);
+
   // Find currently selected slot in any page (supports sub-slot identifiers: e.g. slot-p0-r0-c0__sub__1)
   let selectedSlot: { slot: PlacedPhoto; pageIdx: number } | null = null;
   const isSubSlot = selectedSlotId ? selectedSlotId.includes('__sub__') : false;
@@ -1464,6 +1522,38 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
           </div>
         )}
       </div>
+
+      {/* Mobile Sheet Zoom Pill (Top-Right, Mobile Only) */}
+      {!showAllPagesView && (
+        <div className="flex md:hidden absolute top-2.5 right-2.5 z-10 items-center gap-0.5 bg-white/95 backdrop-blur-xs px-1.5 py-1 rounded-full shadow-md border border-stone-200/90 text-xs">
+          <button
+            type="button"
+            onClick={() => setScale(prev => Math.max(0.5, Math.round((prev - 0.25) * 100) / 100))}
+            className="p-1.5 text-stone-600 hover:text-stone-900 active:scale-90 rounded-full transition"
+            title="Thu nhỏ trang"
+            aria-label="Thu nhỏ trang"
+          >
+            <ZoomOut className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={fitToScreen}
+            className="px-1.5 py-0.5 text-[11px] font-bold text-stone-700 hover:bg-stone-100 rounded-full transition min-w-[40px] text-center"
+            title="Thu vừa màn hình"
+          >
+            {Math.round((scale / 2.2) * 100)}%
+          </button>
+          <button
+            type="button"
+            onClick={() => setScale(prev => Math.min(6.0, Math.round((prev + 0.25) * 100) / 100))}
+            className="p-1.5 text-stone-600 hover:text-stone-900 active:scale-90 rounded-full transition"
+            title="Phóng to trang"
+            aria-label="Phóng to trang"
+          >
+            <ZoomIn className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Floating Sheet Navigation Pill at bottom center matching PicDesk screenshot (Desktop Only) */}
       <div className="hidden md:flex absolute bottom-4 left-1/2 -translate-x-1/2 z-10 items-center gap-2 bg-white/95 backdrop-blur-xs px-3.5 py-1.5 rounded-full shadow-md border border-stone-200/90 text-xs">
