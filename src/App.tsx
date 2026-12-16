@@ -1194,6 +1194,31 @@ export function App() {
     pushHistory(updated);
   };
 
+  // Clear all photos from all slots on the target page (keep frames and library photos intact)
+  const handleClearPagePhotos = (targetPageIndex: number = currentPageIndex) => {
+    if (!activeProject) return;
+    const updatedPages = activeProject.pages.map((page, idx) => {
+      if (idx !== targetPageIndex) return page;
+      return {
+        ...page,
+        placedPhotos: page.placedPhotos.map(slot => ({
+          ...slot,
+          photoId: undefined,
+          subPhotos: undefined
+        }))
+      };
+    });
+
+    const updated: Project = {
+      ...activeProject,
+      pages: updatedPages
+    };
+    setActiveProject(updated);
+    storageManager.saveProject(updated);
+    setProjects(storageManager.getProjects());
+    pushHistory(updated);
+  };
+
   // Toggle paper orientation
   const handleToggleOrientation = () => {
     if (!activeProject) return;
@@ -1535,6 +1560,7 @@ export function App() {
                 onAdjustFilterInSlot={handleAdjustFilterInSlot}
                 onRemovePhotoFromSlot={handleRemovePhotoFromSlot}
                 onFillPageWithPhoto={handleFillPageWithPhoto}
+                onClearPagePhotos={handleClearPagePhotos}
                 onDeletePage={handleDeletePage}
                 onDeleteEmptyPages={handleDeleteEmptyPages}
                 scale={canvasScale}

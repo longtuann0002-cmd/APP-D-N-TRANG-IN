@@ -13,7 +13,8 @@ import {
   Check,
   Move,
   Maximize2,
-  Copy
+  Copy,
+  Eraser
 } from 'lucide-react';
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem, PlacedPhoto, PhotoCropSettings } from '../../types';
 import { renderSheetToCanvas, getSlotSubCells, getCachedImage } from '../../core/canvas/canvasRenderer';
@@ -41,6 +42,7 @@ interface InteractiveCanvasProps {
   onAdjustFilterInSlot?: (slotId: string) => void;
   onRemovePhotoFromSlot?: (slotId: string) => void;
   onFillPageWithPhoto?: (photoId: string, pageIndex: number) => void;
+  onClearPagePhotos?: (pageIndex: number) => void;
   onDeletePage?: (pageIndex: number) => void;
   onDeleteEmptyPages?: () => void;
   scale?: number;
@@ -71,6 +73,7 @@ interface PageCanvasProps {
   onHoverSlot: (slotId: string | null) => void;
   onDragOverSlot: (slotId: string | null) => void;
   onDropPhoto: (slotId: string, photoId: string) => void;
+  onClearPagePhotos?: (pageIndex: number) => void;
   onDeletePage?: (pageIndex: number) => void;
   onScrollToPage?: (idx: number) => void;
 }
@@ -95,6 +98,7 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
   onHoverSlot,
   onDragOverSlot,
   onDropPhoto,
+  onClearPagePhotos,
   onDeletePage,
   onScrollToPage
 }) => {
@@ -781,6 +785,20 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
         >
           <span>Tờ {pageIndex + 1}</span>
         </button>
+        {onClearPagePhotos && page.placedPhotos.some(s => !!s.photoId || (s.subPhotos && s.subPhotos.some(Boolean))) && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClearPagePhotos(pageIndex);
+            }}
+            className="px-2 py-1 rounded-full text-[11px] font-semibold bg-white/95 text-stone-600 hover:text-amber-700 hover:bg-amber-50 border border-stone-200 hover:border-amber-200 transition shadow-xs flex items-center gap-1"
+            title={`Gỡ toàn bộ ảnh trên Tờ ${pageIndex + 1}`}
+          >
+            <Eraser className="w-3 h-3" />
+            <span>Gỡ cả trang</span>
+          </button>
+        )}
         {totalPages > 1 && onDeletePage && (
           <button
             type="button"
@@ -942,6 +960,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
   onAdjustFilterInSlot,
   onRemovePhotoFromSlot,
   onFillPageWithPhoto,
+  onClearPagePhotos,
   onDeletePage,
   onDeleteEmptyPages,
   scale: externalScale,
@@ -1419,6 +1438,18 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 </button>
               )}
 
+              {onClearPagePhotos && selectedSlot && (
+                <button
+                  type="button"
+                  onClick={() => onClearPagePhotos(selectedSlot.pageIdx)}
+                  className="flex items-center gap-1 px-2 py-1 bg-stone-800 hover:bg-amber-600 text-white rounded-lg transition text-[11px] whitespace-nowrap shrink-0"
+                  title="Gỡ toàn bộ ảnh đang xếp trên trang này (vẫn giữ ảnh trong Kho)"
+                >
+                  <Eraser className="w-3 h-3 text-amber-400 shrink-0" />
+                  <span>Gỡ cả trang</span>
+                </button>
+              )}
+
               {onRemovePhotoFromSlot && (
                 <button
                   onClick={() => onRemovePhotoFromSlot(selectedSlotId)}
@@ -1489,6 +1520,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 onHoverSlot={setHoveredSlotId}
                 onDragOverSlot={setDragOverSlotId}
                 onDropPhoto={onDropPhotoOnSlot}
+                onClearPagePhotos={onClearPagePhotos}
                 onDeletePage={onDeletePage}
               />
             ))}
