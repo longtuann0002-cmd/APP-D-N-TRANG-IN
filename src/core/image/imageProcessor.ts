@@ -74,12 +74,12 @@ export async function processUploadedFile(file: File): Promise<PhotoItem> {
 }
 
 /**
- * Restores live blob URLs for photos when reopening a project or after page reload (F5)
+ * Restores live blob URLs for photos from IndexedDB (full print quality),
+ * or falls back to lightweight cloud preview URL if opened on another device.
  */
 export async function restoreProjectPhotos(photos: PhotoItem[]): Promise<PhotoItem[]> {
   return Promise.all(
     photos.map(async (photo) => {
-      // Check if current URL is still valid or if it needs restoring from IndexedDB
       if (!photo.url || photo.url.startsWith('blob:')) {
         const blob = await getPhotoBlob(photo.id);
         if (blob) {
@@ -92,10 +92,75 @@ export async function restoreProjectPhotos(photos: PhotoItem[]): Promise<PhotoIt
             status: 'ready'
           };
         }
+        // Not in this device's IndexedDB -> fall back to Cloud preview if available
+        if (photo.cloudUrl) {
+          return {
+            ...photo,
+            url: photo.cloudUrl,
+            status: 'ready'
+          };
+        }
       }
       return photo;
     })
   );
+}
+
+/**
+ * Generates a lightweight WebP/JPEG preview Blob (~30-50KB) for Supabase Storage sync
+ * without altering the full-resolution original file stored locally for printing.
+ */
+export async function createCloudPreviewBlob(file: File, maxDim: number = 900): Promise<Blob | null> {
+  return new Promise((resolve) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        let w = img.naturalWidth;
+        let h = img.naturalHeight;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.max(1, Math.round((h * maxDim) / w));
+            w = maxDim;
+          } else {
+            w = Math.max(1, Math.round((w * maxDim) / h));
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          URL.revokeObjectURL(objectUrl);
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(objectUrl);
+
+        canvas.toBlob(
+          (webpBlob) => {
+            if (webpBlob) {
+              resolve(webpBlob);
+            } else {
+              canvas.toBlob((jpgBlob) => resolve(jpgBlob), 'image/jpeg', 0.8);
+            }
+          },
+          'image/webp',
+          0.8
+        );
+      } catch {
+        URL.revokeObjectURL(objectUrl);
+        resolve(null);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(null);
+    };
+    img.src = objectUrl;
+  });
 }
 
 /**

@@ -141,6 +141,8 @@ export interface PhotoItem {
   id: string;
   file?: File;
   url: string;
+  cloudUrl?: string;
+  cloudPath?: string;
   originalName: string;
   widthPx: number;
   heightPx: number;

@@ -15,7 +15,8 @@ import { storageManager } from './core/storage/storageManager';
 import { computeLayout } from './core/layout/layoutEngine';
 import { isSupabaseConfigured, getCurrentUser, UserProfile, supabase, saveUserSession, logoutUser } from './core/storage/supabaseClient';
 import { getDemoPhotos } from './core/image/samplePhotos';
-import { restoreProjectPhotos } from './core/image/imageProcessor';
+import { restoreProjectPhotos, createCloudPreviewBlob } from './core/image/imageProcessor';
+import { uploadPreviewToCloud, deleteCloudPhotos } from './core/storage/cloudPhotoStorage';
 import { deletePhotoBlob, clearProjectBlobs } from './core/storage/indexedDbStorage';
 import { calculateOrderPrice } from './core/pricing/pricingEngine';
 
@@ -251,17 +252,19 @@ export function App() {
     return result.totalPrice;
   }, [activeProject]);
 
-  // Restore photos from IndexedDB if page was reloaded or project was reopened
+  const [syncVersion, setSyncVersion] = useState(0);
+
+  // Restore photos from IndexedDB (or Cloud preview fallback) on project change or after cloud sync
   useEffect(() => {
     if (activeProject && activeProject.photos.length > 0) {
       restoreProjectPhotos(activeProject.photos).then(restored => {
         const hasChanged = restored.some((p, i) => p.url !== activeProject.photos[i]?.url);
         if (hasChanged) {
-          setActiveProject(prev => prev ? { ...prev, photos: restored } : null);
+          setActiveProject(prev => prev && prev.id === activeProject.id ? { ...prev, photos: restored } : prev);
         }
       });
     }
-  }, [activeProject?.id]);
+  }, [activeProject?.id, syncVersion]);
 
   // Undo / Redo history stack
   const [history, setHistory] = useState<Project[]>([]);
@@ -326,7 +329,6 @@ export function App() {
 
   // Sync data with Supabase Cloud (pull if cloud has data, otherwise push local data up)
   const lastSyncRef = useRef<number>(0);
-  const [syncVersion, setSyncVersion] = useState(0);
 
   const refreshStateFromStorage = useCallback(() => {
     const latestProjects = storageManager.getProjects();
@@ -337,7 +339,23 @@ export function App() {
     setActiveProject(prev => {
       if (!prev) return latestProjects[0] || null;
       const updated = latestProjects.find(p => p.id === prev.id);
-      return updated || latestProjects[0] || null;
+      if (!updated) return latestProjects[0] || null;
+      // Preserve live in-memory blob URLs and File objects so cloud sync never breaks visible photos
+      const prevPhotoMap = new Map(prev.photos.map(ph => [ph.id, ph]));
+      const mergedPhotos = updated.photos.map(ph => {
+        const live = prevPhotoMap.get(ph.id);
+        if (live && (live.file || (live.url && live.url.startsWith('blob:')))) {
+          return {
+            ...ph,
+            url: live.url,
+            file: live.file,
+            cloudUrl: ph.cloudUrl || live.cloudUrl,
+            cloudPath: ph.cloudPath || live.cloudPath
+          };
+        }
+        return ph;
+      });
+      return { ...updated, photos: mergedPhotos };
     });
     setSyncVersion(v => v + 1);
   }, []);
@@ -585,6 +603,10 @@ export function App() {
       target.photos.forEach(p => {
         if (p.url && p.url.startsWith('blob:')) URL.revokeObjectURL(p.url);
       });
+      const cloudPaths = target.photos.map(p => p.cloudPath).filter((x): x is string => Boolean(x));
+      if (cloudPaths.length > 0) {
+        deleteCloudPhotos(cloudPaths);
+      }
     }
     storageManager.deleteProject(id);
     setProjects(storageManager.getProjects());
@@ -600,16 +622,25 @@ export function App() {
     const target = list.find(p => p.id === id);
     if (target) {
       target.status = status;
+      // Auto-clean lightweight cloud previews once order is delivered to save Supabase storage
+      if (status === 'delivered') {
+        const cloudPaths = target.photos.map(p => p.cloudPath).filter((x): x is string => Boolean(x));
+        if (cloudPaths.length > 0) {
+          deleteCloudPhotos(cloudPaths);
+          target.photos = target.photos.map(p => ({ ...p, cloudPath: undefined }));
+        }
+      }
       storageManager.saveProject(target);
       setProjects(storageManager.getProjects());
       if (activeProject?.id === id) {
-        setActiveProject({ ...activeProject, status });
+        setActiveProject({ ...activeProject, status, photos: target.photos });
       }
     }
   };
 
   // Add photos to active project photo library WITHOUT auto-placing them into frames
   const handleAddPhotos = (newPhotos: PhotoItem[]) => {
+    const targetProjectId = activeProject?.id;
     setActiveProject(prev => {
       if (!prev) return prev;
       const updated: Project = {
@@ -622,6 +653,28 @@ export function App() {
       pushHistory(updated);
       return updated;
     });
+
+    // Background-upload lightweight WebP previews (~40KB) to Supabase Storage for cross-device viewing
+    if (targetProjectId && isSupabaseConfigured() && currentUser?.isCloud) {
+      newPhotos.forEach(async (photo) => {
+        if (!photo.file) return;
+        const previewBlob = await createCloudPreviewBlob(photo.file);
+        if (!previewBlob) return;
+        const uploaded = await uploadPreviewToCloud(targetProjectId, photo.id, previewBlob);
+        if (!uploaded) return;
+
+        setActiveProject(prev => {
+          if (!prev || prev.id !== targetProjectId) return prev;
+          const updatedPhotos = prev.photos.map(p =>
+            p.id === photo.id ? { ...p, cloudUrl: uploaded.cloudUrl, cloudPath: uploaded.cloudPath } : p
+          );
+          const updatedProj = { ...prev, photos: updatedPhotos };
+          storageManager.saveProject(updatedProj);
+          setProjects(storageManager.getProjects());
+          return updatedProj;
+        });
+      });
+    }
   };
 
   const applyPageListUpdate = (nextPagesRaw: Project['pages']) => {
