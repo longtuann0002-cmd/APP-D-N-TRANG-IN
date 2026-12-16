@@ -121,6 +121,10 @@ export function App() {
   const [activeProject, setActiveProject] = useState<Project | null>(() => {
     return projects[0] || null;
   });
+  const activeProjectRef = useRef<Project | null>(activeProject);
+  useEffect(() => {
+    activeProjectRef.current = activeProject;
+  }, [activeProject]);
 
   const [customers, setCustomers] = useState<Customer[]>(() => storageManager.getCustomers());
   const [priceSettings, setPriceSettings] = useState<PriceSetting[]>(() => storageManager.getPriceSettings());
@@ -654,21 +658,22 @@ export function App() {
 
   // Add photos to active project photo library WITHOUT auto-placing them into frames
   const handleAddPhotos = (newPhotos: PhotoItem[]) => {
-    const targetProjectId = activeProject?.id;
-    setActiveProject(prev => {
-      if (!prev) return prev;
-      const updated: Project = {
-        ...prev,
-        photos: [...prev.photos, ...newPhotos],
-        updatedAt: new Date().toISOString()
-      };
-      storageManager.saveProject(updated);
-      setProjects(storageManager.getProjects());
-      pushHistory(updated);
-      return updated;
-    });
+    const current = activeProjectRef.current;
+    if (!current || newPhotos.length === 0) return;
+
+    const updated: Project = {
+      ...current,
+      photos: [...current.photos, ...newPhotos],
+      updatedAt: new Date().toISOString()
+    };
+    activeProjectRef.current = updated;
+    setActiveProject(updated);
+    storageManager.saveProject(updated);
+    setProjects(storageManager.getProjects());
+    pushHistory(updated);
 
     // Background-upload lightweight WebP previews (~40KB) to Supabase Storage for cross-device viewing
+    const targetProjectId = current.id;
     if (targetProjectId && isSupabaseConfigured() && currentUser?.isCloud) {
       newPhotos.forEach(async (photo) => {
         if (!photo.file) return;
@@ -677,16 +682,16 @@ export function App() {
         const uploaded = await uploadPreviewToCloud(targetProjectId, photo.id, previewBlob);
         if (!uploaded) return;
 
-        setActiveProject(prev => {
-          if (!prev || prev.id !== targetProjectId) return prev;
-          const updatedPhotos = prev.photos.map(p =>
-            p.id === photo.id ? { ...p, cloudUrl: uploaded.cloudUrl, cloudPath: uploaded.cloudPath } : p
-          );
-          const updatedProj = { ...prev, photos: updatedPhotos };
-          storageManager.saveProject(updatedProj);
-          setProjects(storageManager.getProjects());
-          return updatedProj;
-        });
+        const latest = activeProjectRef.current;
+        if (!latest || latest.id !== targetProjectId) return;
+        const updatedPhotos = latest.photos.map(p =>
+          p.id === photo.id ? { ...p, cloudUrl: uploaded.cloudUrl, cloudPath: uploaded.cloudPath } : p
+        );
+        const updatedProj = { ...latest, photos: updatedPhotos };
+        activeProjectRef.current = updatedProj;
+        setActiveProject(updatedProj);
+        storageManager.saveProject(updatedProj);
+        setProjects(storageManager.getProjects());
       });
     }
   };

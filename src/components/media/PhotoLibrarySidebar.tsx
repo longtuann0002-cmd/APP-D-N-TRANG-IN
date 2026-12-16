@@ -39,6 +39,7 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'duplicate' | 'unused'>('all');
 
   // Compute duplicate photos (photos assigned to > 1 slot)
@@ -66,29 +67,34 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
 
   const handleFiles = async (files: FileList | File[]) => {
     const validFiles: File[] = [];
-    const validTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/jpg'];
 
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
-      if (validTypes.includes(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name)) {
+      if (f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name)) {
         validFiles.push(f);
       }
     }
 
-    if (validFiles.length === 0) return;
+    if (validFiles.length === 0) {
+      setUploadError('Vui lòng chọn file ảnh hợp lệ (JPG, PNG, WebP...).');
+      return;
+    }
 
+    setUploadError(null);
     setIsUploading(true);
     setUploadProgress({ done: 0, total: validFiles.length });
 
+    let failedCount = 0;
+    let doneCount = 0;
     // Process in parallel batches of 4 and stream into UI immediately
     const BATCH_SIZE = 4;
-    let doneCount = 0;
     for (let i = 0; i < validFiles.length; i += BATCH_SIZE) {
       const chunk = validFiles.slice(i, i + BATCH_SIZE);
       const results = await Promise.all(
         chunk.map((f) =>
           processUploadedFile(f).catch((err) => {
             console.error('Error processing photo:', err);
+            failedCount++;
             return null;
           })
         )
@@ -99,6 +105,10 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
       }
       doneCount += chunk.length;
       setUploadProgress({ done: doneCount, total: validFiles.length });
+    }
+
+    if (failedCount > 0) {
+      setUploadError(`${failedCount} ảnh không đọc được (nếu là ảnh iPhone HEIC, hãy chuyển sang JPG/PNG).`);
     }
 
     setIsUploading(false);
@@ -127,11 +137,13 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/jpeg,image/png,image/webp"
+            accept="image/*"
             className="hidden"
             onChange={(e) => {
               if (e.target.files && e.target.files.length > 0) {
-                handleFiles(e.target.files);
+                const picked = Array.from(e.target.files);
+                e.target.value = '';
+                handleFiles(picked);
               }
             }}
           />
@@ -143,14 +155,39 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
           >
             <Plus className="w-3 h-3" />
             <span>
-              {isUploading
-                ? uploadProgress
-                  ? `Đang tải ${uploadProgress.done}/${uploadProgress.total}...`
-                  : 'Đang tải...'
-                : 'Thêm ảnh'}
+              {isUploading && uploadProgress
+                ? `${Math.round((uploadProgress.done / Math.max(1, uploadProgress.total)) * 100)}%`
+                : isUploading
+                  ? 'Đang tải...'
+                  : 'Thêm ảnh'}
             </span>
           </button>
         </div>
+
+        {/* Upload % Progress Bar inside Kho ảnh */}
+        {isUploading && uploadProgress && (
+          <div className="bg-orange-50/90 border border-orange-200/80 rounded-xl p-2 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-bold text-orange-800">
+              <span>Đang tải ảnh lên...</span>
+              <span>
+                {Math.round((uploadProgress.done / Math.max(1, uploadProgress.total)) * 100)}% ({uploadProgress.done}/{uploadProgress.total})
+              </span>
+            </div>
+            <div className="h-1.5 w-full bg-orange-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-orange-500 rounded-full transition-all duration-200"
+                style={{ width: `${Math.round((uploadProgress.done / Math.max(1, uploadProgress.total)) * 100)}%` }}
+              />
+            </div>
+          </div>
+        )}
+
+        {uploadError && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 rounded-xl px-2.5 py-1.5 text-[11px] font-medium flex items-center justify-between gap-1.5">
+            <span>{uploadError}</span>
+            <button type="button" onClick={() => setUploadError(null)} className="text-rose-500 hover:text-rose-800 font-bold shrink-0">×</button>
+          </div>
+        )}
 
         {/* Row 2: status text left + "Dán nhanh" right */}
         <div className="flex items-center justify-between">
