@@ -1,6 +1,6 @@
 import React, { useRef, useState, useMemo } from 'react';
 import { PhotoItem } from '../../types';
-import { Plus, RotateCw, Trash2, Upload, Sparkles, Crop, Sliders, ChevronDown, Zap, AlertTriangle } from 'lucide-react';
+import { Plus, RotateCw, Trash2, Upload, Sparkles, Crop, Sliders, ChevronDown, Zap, AlertTriangle, Copy } from 'lucide-react';
 import { processUploadedFile } from '../../core/image/imageProcessor';
 
 interface PhotoLibrarySidebarProps {
@@ -18,6 +18,7 @@ interface PhotoLibrarySidebarProps {
   assignedSlotsCountMap?: Map<string, number>;
   slotDimensionsMm?: { width: number; height: number };
   onQuickAutoLayout?: () => void;
+  onFillPageWithPhoto?: (photoId: string) => void;
 }
 
 export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
@@ -34,7 +35,8 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
   onRemoveFromSlots,
   assignedSlotsCountMap,
   slotDimensionsMm = { width: 54, height: 86 },
-  onQuickAutoLayout
+  onQuickAutoLayout,
+  onFillPageWithPhoto
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -447,6 +449,19 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                 </button>
               )}
             </div>
+
+            {/* Nhân bản full khổ trang */}
+            {onFillPageWithPhoto && (
+              <button
+                type="button"
+                onClick={() => onFillPageWithPhoto(selectedPhoto.id)}
+                className="w-full flex items-center justify-center gap-1.5 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold rounded-lg transition"
+                title="Nhân bản nhanh ảnh này ra kín toàn bộ các ô trên trang hiện tại"
+              >
+                <Copy className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Nhân bản full trang</span>
+              </button>
+            )}
 
             {/* Chỉnh ảnh button */}
             {onAdjustPhotoFilter && (

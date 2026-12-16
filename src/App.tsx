@@ -1156,6 +1156,44 @@ export function App() {
     pushHistory(updated);
   };
 
+  // Duplicate 1 photo to fill all slots (and sub-slots) on the target page
+  const handleFillPageWithPhoto = (photoId: string, targetPageIndex: number = currentPageIndex) => {
+    if (!activeProject) return;
+    const updatedPages = activeProject.pages.map((page, idx) => {
+      if (idx !== targetPageIndex) return page;
+      return {
+        ...page,
+        placedPhotos: page.placedPhotos.map(slot => {
+          const subCount =
+            slot.subSlotLayout === 'strip-4' || slot.subSlotLayout === 'grid-2x2' ? 4
+              : slot.subSlotLayout === 'strip-3' ? 3
+              : slot.subSlotLayout === 'strip-2' ? 2
+              : 1;
+          if (subCount > 1) {
+            return {
+              ...slot,
+              photoId,
+              subPhotos: Array(subCount).fill(photoId)
+            };
+          }
+          return {
+            ...slot,
+            photoId
+          };
+        })
+      };
+    });
+
+    const updated: Project = {
+      ...activeProject,
+      pages: updatedPages
+    };
+    setActiveProject(updated);
+    storageManager.saveProject(updated);
+    setProjects(storageManager.getProjects());
+    pushHistory(updated);
+  };
+
   // Toggle paper orientation
   const handleToggleOrientation = () => {
     if (!activeProject) return;
@@ -1485,6 +1523,7 @@ export function App() {
                     height: activeProject.layoutConfig.customHeightMm || 86
                   }}
                   onQuickAutoLayout={handleQuickAutoLayout}
+                  onFillPageWithPhoto={(photoId) => handleFillPageWithPhoto(photoId, currentPageIndex)}
                 />
               </div>
 
@@ -1514,6 +1553,7 @@ export function App() {
                 onUpdatePhotoCrop={(photoId, cropSettings, commit) => handleSavePhotoCrop(photoId, cropSettings, false, commit)}
                 onAdjustFilterInSlot={handleAdjustFilterInSlot}
                 onRemovePhotoFromSlot={handleRemovePhotoFromSlot}
+                onFillPageWithPhoto={handleFillPageWithPhoto}
                 onDeletePage={handleDeletePage}
                 onDeleteEmptyPages={handleDeleteEmptyPages}
                 scale={canvasScale}
@@ -1680,6 +1720,7 @@ export function App() {
                   height: activeProject.layoutConfig.customHeightMm || 86
                 }}
                 onQuickAutoLayout={() => { handleQuickAutoLayout(); setIsMobilePhotosOpen(false); }}
+                onFillPageWithPhoto={(photoId) => { handleFillPageWithPhoto(photoId, currentPageIndex); setIsMobilePhotosOpen(false); }}
               />
             </div>
             {/* Safe area spacer */}

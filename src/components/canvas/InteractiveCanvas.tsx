@@ -12,7 +12,8 @@ import {
   ZoomOut,
   Check,
   Move,
-  Maximize2
+  Maximize2,
+  Copy
 } from 'lucide-react';
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem, PlacedPhoto, PhotoCropSettings } from '../../types';
 import { renderSheetToCanvas, getSlotSubCells, getCachedImage } from '../../core/canvas/canvasRenderer';
@@ -39,6 +40,7 @@ interface InteractiveCanvasProps {
   onUpdatePhotoCrop?: (photoId: string, cropSettings: PhotoCropSettings, commitToStorage?: boolean) => void;
   onAdjustFilterInSlot?: (slotId: string) => void;
   onRemovePhotoFromSlot?: (slotId: string) => void;
+  onFillPageWithPhoto?: (photoId: string, pageIndex: number) => void;
   onDeletePage?: (pageIndex: number) => void;
   onDeleteEmptyPages?: () => void;
   scale?: number;
@@ -939,6 +941,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
   onUpdatePhotoCrop,
   onAdjustFilterInSlot,
   onRemovePhotoFromSlot,
+  onFillPageWithPhoto,
   onDeletePage,
   onDeleteEmptyPages,
   scale: externalScale,
@@ -1401,6 +1404,18 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 >
                   <Sparkles className="w-3 h-3 text-orange-400 shrink-0" />
                   <span>Chỉnh màu</span>
+                </button>
+              )}
+
+              {onFillPageWithPhoto && selectedSlot && (
+                <button
+                  type="button"
+                  onClick={() => onFillPageWithPhoto(slotPhoto.id, selectedSlot.pageIdx)}
+                  className="flex items-center gap-1 px-2 py-1 bg-stone-800 hover:bg-emerald-600 text-white rounded-lg transition text-[11px] whitespace-nowrap shrink-0"
+                  title="Nhân bản nhanh ảnh này lấp đầy toàn bộ các ô trên trang"
+                >
+                  <Copy className="w-3 h-3 text-emerald-400 shrink-0" />
+                  <span>Full trang</span>
                 </button>
               )}
 
