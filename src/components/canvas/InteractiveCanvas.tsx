@@ -1190,21 +1190,33 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
       className={`flex-1 h-full bg-stone-100/70 relative flex flex-col justify-between overflow-hidden select-none canvas-grid-pattern ${isPanning ? 'cursor-grabbing' : isSpacePressed ? 'cursor-grab' : ''}`}
     >
 
-      {/* Selected Slot Floating Actions */}
-      {selectedSlotId && (
-        <div className="absolute top-2 md:top-4 left-1/2 -translate-x-1/2 z-20 flex items-center gap-1.5 md:gap-2 bg-stone-900/95 text-white px-3 md:px-4 py-1.5 rounded-2xl shadow-2xl text-xs backdrop-blur-md w-max max-w-[calc(100%-24px)] overflow-x-auto no-scrollbar border border-white/10 animate-in fade-in duration-150">
-          <span className="shrink-0 whitespace-nowrap">
-            Ô: <strong className="text-orange-400">
-              {subSlotIndex !== null ? `Ảnh #${subSlotIndex + 1}` : (selectedSlot?.slot?.presetName || selectedSlot?.slot?.label || 'Khung in')}
-            </strong>
-            {subSlotIndex !== null && (selectedSlot?.slot?.presetName || selectedSlot?.slot?.label) && (
-              <span className="text-stone-400 ml-1">({selectedSlot.slot.presetName || selectedSlot.slot.label})</span>
-            )}
-          </span>
+      {/* Selected Slot Floating Actions (Mobile: bottom above Dynamic Capsule, wrapped cleanly; Desktop: top center) */}
+      {selectedSlotId && (() => {
+        const rawLabel = selectedSlot?.slot?.presetName || selectedSlot?.slot?.label || 'Khung in';
+        const cleanSlotLabel = rawLabel.startsWith('tpl-') ? 'Khung in' : rawLabel;
+        return (
+        <div className="fixed md:absolute bottom-[76px] md:bottom-auto md:top-4 left-2 right-2 md:left-1/2 md:right-auto md:-translate-x-1/2 z-20 flex flex-wrap md:flex-nowrap items-center justify-center gap-1.5 md:gap-2 bg-stone-900/95 text-white px-2.5 md:px-4 py-2 md:py-1.5 rounded-2xl shadow-2xl text-xs backdrop-blur-md md:w-max md:max-w-[calc(100%-24px)] border border-white/10 animate-in fade-in duration-150">
+          <div className="w-full md:w-auto flex items-center justify-between md:justify-start gap-2 pb-1 md:pb-0 border-b border-white/10 md:border-b-0">
+            <span className="shrink-0 whitespace-nowrap text-[11px] md:text-xs truncate max-w-[220px]">
+              Ô: <strong className="text-orange-400">
+                {subSlotIndex !== null ? `Ảnh #${subSlotIndex + 1}` : cleanSlotLabel}
+              </strong>
+              {subSlotIndex !== null && rawLabel && !rawLabel.startsWith('tpl-') && (
+                <span className="text-stone-400 ml-1">({cleanSlotLabel})</span>
+              )}
+            </span>
+            <button
+              onClick={() => onSelectSlot(null)}
+              className="md:hidden text-stone-400 hover:text-white px-1.5 py-0.5 rounded-md bg-stone-800/80 text-xs"
+              aria-label="Đóng thanh chỉnh ô"
+            >
+              ✕
+            </button>
+          </div>
           
           {slotPhoto ? (
             <>
-              <div className="h-3.5 w-px bg-stone-700 shrink-0" />
+              <div className="hidden md:block h-3.5 w-px bg-stone-700 shrink-0" />
               
               <button
                 onClick={() => onRotatePhotoInSlot(selectedSlotId)}
@@ -1362,12 +1374,13 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
 
           <button
             onClick={() => onSelectSlot(null)}
-            className="text-stone-400 hover:text-white ml-1 text-xs"
+            className="hidden md:inline-flex text-stone-400 hover:text-white ml-1 text-xs"
           >
             ✕
           </button>
         </div>
-      )}
+        );
+      })()}
 
       {/* Central Viewport Area: Side-by-side continuous scrolling matching PicDesk screenshot */}
       {/* NOTE: viewport uses overflow-auto WITHOUT justify-center to avoid left-overflow lock (flex justify-center clips left side) */}
