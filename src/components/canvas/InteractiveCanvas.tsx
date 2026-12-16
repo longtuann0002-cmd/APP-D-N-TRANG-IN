@@ -11,10 +11,11 @@ import {
   ZoomIn,
   ZoomOut,
   Check,
-  Move
+  Move,
+  Maximize2
 } from 'lucide-react';
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem, PlacedPhoto, PhotoCropSettings } from '../../types';
-import { renderSheetToCanvas, getSlotSubCells } from '../../core/canvas/canvasRenderer';
+import { renderSheetToCanvas, getSlotSubCells, getCachedImage } from '../../core/canvas/canvasRenderer';
 
 export interface InteractiveCanvasHandle {
   fitToScreen: () => void;
@@ -165,10 +166,60 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
     return null;
   };
 
+  const localOffsetToScreen = (
+    offsetX: number,
+    offsetY: number,
+    totalRotation: number,
+    isFlipped: boolean,
+    localSlotW: number,
+    localSlotH: number
+  ) => {
+    const lx = (offsetX / 100) * localSlotW;
+    const ly = (offsetY / 100) * localSlotH;
+    let rx = lx;
+    let ry = ly;
+    if (totalRotation === 90) { rx = -ly; ry = lx; }
+    else if (totalRotation === 180) { rx = -lx; ry = -ly; }
+    else if (totalRotation === 270) { rx = ly; ry = -lx; }
+    return {
+      dx: isFlipped ? -rx : rx,
+      dy: ry
+    };
+  };
+
+  const screenOffsetToLocal = (
+    screenDx: number,
+    screenDy: number,
+    totalRotation: number,
+    isFlipped: boolean,
+    localSlotW: number,
+    localSlotH: number
+  ) => {
+    const rx = isFlipped ? -screenDx : screenDx;
+    const ry = screenDy;
+    let lx = rx;
+    let ly = ry;
+    if (totalRotation === 90) { lx = ry; ly = -rx; }
+    else if (totalRotation === 180) { lx = -rx; ly = -ry; }
+    else if (totalRotation === 270) { lx = -ry; ly = rx; }
+    return {
+      offsetX: (lx / Math.max(1, localSlotW)) * 100,
+      offsetY: (ly / Math.max(1, localSlotH)) * 100
+    };
+  };
+
   const getSlotDetailsById = (targetId: string): {
     photo: PhotoItem;
+    cellX: number;
+    cellY: number;
     widthPx: number;
     heightPx: number;
+    localSlotW: number;
+    localSlotH: number;
+    totalRotation: number;
+    isFlipped: boolean;
+    fitUserScale: number;
+    fillUserScale: number;
     boxLeft: number;
     boxTop: number;
     boxWidth: number;
@@ -196,41 +247,52 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
 
     const slotRotationOffset = slot.rotated ? (layoutConfig.rotationHeadDirection === 'right' ? 90 : 270) : 0;
     const totalRotation = ((photo.rotation || 0) + slotRotationOffset) % 360;
+    const isFlipped = !!photo.flipHorizontal;
     const isSideways = totalRotation === 90 || totalRotation === 270;
     const localSlotW = isSideways ? cellH : cellW;
     const localSlotH = isSideways ? cellW : cellH;
 
-    const imgW = photo.widthPx || 1000;
-    const imgH = photo.heightPx || 1000;
+    // Use the exact naturalWidth / naturalHeight that canvasRenderer uses so the box hugs the image edges with 0px gap
+    const cachedImg = photo.url ? getCachedImage(photo.url) : null;
+    const imgW = (cachedImg && cachedImg.naturalWidth > 0 ? cachedImg.naturalWidth : photo.widthPx) || 1000;
+    const imgH = (cachedImg && cachedImg.naturalHeight > 0 ? cachedImg.naturalHeight : photo.heightPx) || 1000;
+
     const crop = photo.cropSettings;
     const effectiveMode = crop?.mode || photo.cropMode || layoutConfig.cropMode || 'fill';
     const userScale = crop?.scale !== undefined ? crop.scale : 1.0;
-    const baseScale = effectiveMode === 'fit'
-      ? Math.min(localSlotW / imgW, localSlotH / imgH)
-      : Math.max(localSlotW / imgW, localSlotH / imgH);
+    const fitBase = Math.min(localSlotW / imgW, localSlotH / imgH);
+    const fillBase = Math.max(localSlotW / imgW, localSlotH / imgH);
+    const baseScale = effectiveMode === 'fit' ? fitBase : fillBase;
 
     const drawW = imgW * baseScale * userScale;
     const drawH = imgH * baseScale * userScale;
     const boxWidth = isSideways ? drawH : drawW;
     const boxHeight = isSideways ? drawW : drawH;
 
-    let offX = ((crop?.offsetX || 0) / 100) * localSlotW;
-    const offY = ((crop?.offsetY || 0) / 100) * localSlotH;
-    if (photo.flipHorizontal) offX = -offX;
-
-    let rotDx = offX;
-    let rotDy = offY;
-    if (totalRotation === 90) { rotDx = -offY; rotDy = offX; }
-    else if (totalRotation === 180) { rotDx = -offX; rotDy = -offY; }
-    else if (totalRotation === 270) { rotDx = offY; rotDy = -offX; }
+    const { dx: rotDx, dy: rotDy } = localOffsetToScreen(
+      crop?.offsetX || 0,
+      crop?.offsetY || 0,
+      totalRotation,
+      isFlipped,
+      localSlotW,
+      localSlotH
+    );
 
     const boxCenterX = cellX + cellW / 2 + rotDx;
     const boxCenterY = cellY + cellH / 2 + rotDy;
 
     return {
       photo,
+      cellX,
+      cellY,
       widthPx: cellW,
       heightPx: cellH,
+      localSlotW,
+      localSlotH,
+      totalRotation,
+      isFlipped,
+      fitUserScale: fitBase / baseScale,
+      fillUserScale: fillBase / baseScale,
       boxLeft: boxCenterX - boxWidth / 2,
       boxTop: boxCenterY - boxHeight / 2,
       boxWidth,
@@ -242,11 +304,27 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
 
   const inlineImageBox = inlineCropSlotId ? getSlotDetailsById(inlineCropSlotId) : null;
 
+  const [snapGuides, setSnapGuides] = useState<{
+    x?: number;
+    y?: number;
+    slotX: number;
+    slotY: number;
+    slotW: number;
+    slotH: number;
+    scaleSnapped?: boolean;
+  } | null>(null);
+
   const cornerResizeRef = useRef<{
     centerScreenX: number;
     centerScreenY: number;
     startDist: number;
     startScale: number;
+    fitUserScale: number;
+    fillUserScale: number;
+    cellX: number;
+    cellY: number;
+    widthPx: number;
+    heightPx: number;
     photo: PhotoItem;
     baseCrop: PhotoCropSettings;
   } | null>(null);
@@ -269,6 +347,12 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       centerScreenY,
       startDist,
       startScale: current.scale ?? 1,
+      fitUserScale: inlineImageBox.fitUserScale,
+      fillUserScale: inlineImageBox.fillUserScale,
+      cellX: inlineImageBox.cellX,
+      cellY: inlineImageBox.cellY,
+      widthPx: inlineImageBox.widthPx,
+      heightPx: inlineImageBox.heightPx,
       photo: inlineImageBox.photo,
       baseCrop: current
     };
@@ -278,25 +362,43 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
   useEffect(() => {
     if (!isResizingCorner) return;
 
-    const calcNextScale = (clientX: number, clientY: number) => {
+    const calcNextScale = (clientX: number, clientY: number): { scale: number; snapped: boolean } => {
       const r = cornerResizeRef.current;
-      if (!r) return 1;
+      if (!r) return { scale: 1, snapped: false };
       const currDist = Math.max(8, Math.hypot(clientX - r.centerScreenX, clientY - r.centerScreenY));
-      return Math.max(0.3, Math.min(4.0, Math.round(r.startScale * (currDist / r.startDist) * 100) / 100));
+      const raw = Math.max(0.3, Math.min(4.0, r.startScale * (currDist / r.startDist)));
+      const SNAP_SCALE_TOL = 0.045;
+      if (Math.abs(raw - r.fillUserScale) <= SNAP_SCALE_TOL) {
+        return { scale: Math.round(r.fillUserScale * 1000) / 1000, snapped: true };
+      }
+      if (Math.abs(raw - r.fitUserScale) <= SNAP_SCALE_TOL) {
+        return { scale: Math.round(r.fitUserScale * 1000) / 1000, snapped: true };
+      }
+      return { scale: Math.round(raw * 100) / 100, snapped: false };
     };
 
     const onMove = (clientX: number, clientY: number) => {
       const r = cornerResizeRef.current;
       if (!r || !onUpdatePhotoCrop) return;
-      onUpdatePhotoCrop(r.photo.id, { ...r.baseCrop, mode: 'custom', scale: calcNextScale(clientX, clientY) }, false);
+      const { scale: nextScale, snapped } = calcNextScale(clientX, clientY);
+      setSnapGuides(snapped ? {
+        slotX: r.cellX,
+        slotY: r.cellY,
+        slotW: r.widthPx,
+        slotH: r.heightPx,
+        scaleSnapped: true
+      } : null);
+      onUpdatePhotoCrop(r.photo.id, { ...r.baseCrop, mode: 'custom', scale: nextScale }, false);
     };
 
     const onEnd = (clientX: number, clientY: number) => {
       const r = cornerResizeRef.current;
       if (r && onUpdatePhotoCrop) {
-        onUpdatePhotoCrop(r.photo.id, { ...r.baseCrop, mode: 'custom', scale: calcNextScale(clientX, clientY) }, true);
+        const { scale: nextScale } = calcNextScale(clientX, clientY);
+        onUpdatePhotoCrop(r.photo.id, { ...r.baseCrop, mode: 'custom', scale: nextScale }, true);
       }
       cornerResizeRef.current = null;
+      setSnapGuides(null);
       setIsResizingCorner(false);
     };
 
@@ -328,10 +430,18 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
   const inlineDragRef = useRef<{
     startX: number;
     startY: number;
-    startOffX: number;
-    startOffY: number;
+    startScreenDx: number;
+    startScreenDy: number;
+    cellX: number;
+    cellY: number;
     widthPx: number;
     heightPx: number;
+    boxWidth: number;
+    boxHeight: number;
+    localSlotW: number;
+    localSlotH: number;
+    totalRotation: number;
+    isFlipped: boolean;
     photo: PhotoItem;
     baseCrop: PhotoCropSettings;
   } | null>(null);
@@ -351,14 +461,30 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       offsetX: 0,
       offsetY: 0
     };
+    const { dx: startScreenDx, dy: startScreenDy } = localOffsetToScreen(
+      current.offsetX || 0,
+      current.offsetY || 0,
+      details.totalRotation,
+      details.isFlipped,
+      details.localSlotW,
+      details.localSlotH
+    );
 
     inlineDragRef.current = {
       startX: clientX,
       startY: clientY,
-      startOffX: current.offsetX || 0,
-      startOffY: current.offsetY || 0,
+      startScreenDx,
+      startScreenDy,
+      cellX: details.cellX,
+      cellY: details.cellY,
       widthPx: Math.max(10, details.widthPx),
       heightPx: Math.max(10, details.heightPx),
+      boxWidth: details.boxWidth,
+      boxHeight: details.boxHeight,
+      localSlotW: details.localSlotW,
+      localSlotH: details.localSlotH,
+      totalRotation: details.totalRotation,
+      isFlipped: details.isFlipped,
       photo: details.photo,
       baseCrop: current
     };
@@ -369,36 +495,89 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
   useEffect(() => {
     if (!isDraggingInline) return;
 
+    const computeSnappedDrag = (clientX: number, clientY: number) => {
+      const drag = inlineDragRef.current!;
+      const rawScreenDx = drag.startScreenDx + (clientX - drag.startX);
+      const rawScreenDy = drag.startScreenDy + (clientY - drag.startY);
+
+      const SNAP_PX = 6;
+      let snappedDx = rawScreenDx;
+      let snappedDy = rawScreenDy;
+      let guideX: number | undefined;
+      let guideY: number | undefined;
+
+      // Horizontal snap targets: center, right edge, left edge
+      const halfDiffW = (drag.widthPx - drag.boxWidth) / 2;
+      const xCandidates = [
+        { target: 0, guide: drag.cellX + drag.widthPx / 2 },
+        { target: halfDiffW, guide: drag.cellX + drag.widthPx },
+        { target: -halfDiffW, guide: drag.cellX }
+      ];
+      for (const c of xCandidates) {
+        if (Math.abs(rawScreenDx - c.target) <= SNAP_PX) {
+          snappedDx = c.target;
+          guideX = c.guide;
+          break;
+        }
+      }
+
+      // Vertical snap targets: center, bottom edge, top edge
+      const halfDiffH = (drag.heightPx - drag.boxHeight) / 2;
+      const yCandidates = [
+        { target: 0, guide: drag.cellY + drag.heightPx / 2 },
+        { target: halfDiffH, guide: drag.cellY + drag.heightPx },
+        { target: -halfDiffH, guide: drag.cellY }
+      ];
+      for (const c of yCandidates) {
+        if (Math.abs(rawScreenDy - c.target) <= SNAP_PX) {
+          snappedDy = c.target;
+          guideY = c.guide;
+          break;
+        }
+      }
+
+      const local = screenOffsetToLocal(
+        snappedDx,
+        snappedDy,
+        drag.totalRotation,
+        drag.isFlipped,
+        drag.localSlotW,
+        drag.localSlotH
+      );
+      const nextX = Math.max(-150, Math.min(150, Math.round(local.offsetX * 10) / 10));
+      const nextY = Math.max(-150, Math.min(150, Math.round(local.offsetY * 10) / 10));
+
+      return { nextX, nextY, guideX, guideY, drag };
+    };
+
     const handleMove = (clientX: number, clientY: number) => {
-      const drag = inlineDragRef.current;
-      if (!drag || !onUpdatePhotoCrop) return;
-      const dx = clientX - drag.startX;
-      const dy = clientY - drag.startY;
-      const nextX = Math.max(-150, Math.min(150, drag.startOffX + (dx / drag.widthPx) * 100));
-      const nextY = Math.max(-150, Math.min(150, drag.startOffY + (dy / drag.heightPx) * 100));
+      if (!inlineDragRef.current || !onUpdatePhotoCrop) return;
+      const { nextX, nextY, guideX, guideY, drag } = computeSnappedDrag(clientX, clientY);
+      setSnapGuides(
+        guideX !== undefined || guideY !== undefined
+          ? { x: guideX, y: guideY, slotX: drag.cellX, slotY: drag.cellY, slotW: drag.widthPx, slotH: drag.heightPx }
+          : null
+      );
       onUpdatePhotoCrop(drag.photo.id, {
         ...drag.baseCrop,
         mode: 'custom',
-        offsetX: Math.round(nextX * 10) / 10,
-        offsetY: Math.round(nextY * 10) / 10
+        offsetX: nextX,
+        offsetY: nextY
       }, false);
     };
 
     const handleEnd = (clientX: number, clientY: number) => {
-      const drag = inlineDragRef.current;
-      if (drag && onUpdatePhotoCrop) {
-        const dx = clientX - drag.startX;
-        const dy = clientY - drag.startY;
-        const nextX = Math.max(-150, Math.min(150, drag.startOffX + (dx / drag.widthPx) * 100));
-        const nextY = Math.max(-150, Math.min(150, drag.startOffY + (dy / drag.heightPx) * 100));
+      if (inlineDragRef.current && onUpdatePhotoCrop) {
+        const { nextX, nextY, drag } = computeSnappedDrag(clientX, clientY);
         onUpdatePhotoCrop(drag.photo.id, {
           ...drag.baseCrop,
           mode: 'custom',
-          offsetX: Math.round(nextX * 10) / 10,
-          offsetY: Math.round(nextY * 10) / 10
+          offsetX: nextX,
+          offsetY: nextY
         }, true);
       }
       inlineDragRef.current = null;
+      setSnapGuides(null);
       setIsDraggingInline(false);
     };
 
@@ -433,10 +612,12 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
     startScale: number;
     startMidX: number;
     startMidY: number;
-    startOffX: number;
-    startOffY: number;
-    widthPx: number;
-    heightPx: number;
+    startScreenDx: number;
+    startScreenDy: number;
+    localSlotW: number;
+    localSlotH: number;
+    totalRotation: number;
+    isFlipped: boolean;
     photo: PhotoItem;
     baseCrop: PhotoCropSettings;
   } | null>(null);
@@ -454,6 +635,14 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       offsetX: 0,
       offsetY: 0
     };
+    const { dx: startScreenDx, dy: startScreenDy } = localOffsetToScreen(
+      current.offsetX || 0,
+      current.offsetY || 0,
+      details.totalRotation,
+      details.isFlipped,
+      details.localSlotW,
+      details.localSlotH
+    );
 
     inlineDragRef.current = null;
     setIsDraggingInline(false);
@@ -463,10 +652,12 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       startScale: current.scale ?? 1,
       startMidX: (t1.clientX + t2.clientX) / 2,
       startMidY: (t1.clientY + t2.clientY) / 2,
-      startOffX: current.offsetX || 0,
-      startOffY: current.offsetY || 0,
-      widthPx: Math.max(10, details.widthPx),
-      heightPx: Math.max(10, details.heightPx),
+      startScreenDx,
+      startScreenDy,
+      localSlotW: details.localSlotW,
+      localSlotH: details.localSlotH,
+      totalRotation: details.totalRotation,
+      isFlipped: details.isFlipped,
       photo: details.photo,
       baseCrop: current
     };
@@ -484,10 +675,11 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       const nextScale = Math.max(0.3, Math.min(4.0, Math.round(p.startScale * (currDist / p.startDist) * 100) / 100));
       const midX = (t1.clientX + t2.clientX) / 2;
       const midY = (t1.clientY + t2.clientY) / 2;
-      const dx = midX - p.startMidX;
-      const dy = midY - p.startMidY;
-      const nextX = Math.max(-150, Math.min(150, p.startOffX + (dx / p.widthPx) * 100));
-      const nextY = Math.max(-150, Math.min(150, p.startOffY + (dy / p.heightPx) * 100));
+      const screenDx = p.startScreenDx + (midX - p.startMidX);
+      const screenDy = p.startScreenDy + (midY - p.startMidY);
+      const local = screenOffsetToLocal(screenDx, screenDy, p.totalRotation, p.isFlipped, p.localSlotW, p.localSlotH);
+      const nextX = Math.max(-150, Math.min(150, local.offsetX));
+      const nextY = Math.max(-150, Math.min(150, local.offsetY));
       return {
         ...p.baseCrop,
         mode: 'custom',
@@ -657,10 +849,40 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
           className={`${inlineCropSlotId ? 'cursor-move touch-none' : 'cursor-pointer touch-manipulation'}`}
         />
 
-        {/* Canva-style 4-corner resize handles for inline image adjustment (36x36px touch hit area) */}
+        {/* Magnetic Snap Guides when dragging or resizing to fit/fill frame */}
+        {snapGuides && (
+          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+            {snapGuides.x !== undefined && (
+              <div
+                className="absolute bg-sky-500 shadow-[0_0_4px_rgba(14,165,233,0.7)]"
+                style={{
+                  left: `${snapGuides.x}px`,
+                  top: `${snapGuides.slotY}px`,
+                  width: '1.5px',
+                  height: `${snapGuides.slotH}px`
+                }}
+              />
+            )}
+            {snapGuides.y !== undefined && (
+              <div
+                className="absolute bg-sky-500 shadow-[0_0_4px_rgba(14,165,233,0.7)]"
+                style={{
+                  left: `${snapGuides.slotX}px`,
+                  top: `${snapGuides.y}px`,
+                  width: `${snapGuides.slotW}px`,
+                  height: '1.5px'
+                }}
+              />
+            )}
+          </div>
+        )}
+
+        {/* Canva-style 4-corner resize handles hugging exact photo bounds */}
         {inlineImageBox && (
           <div
-            className="pointer-events-none absolute border-2 border-dashed border-orange-500/90 z-10"
+            className={`pointer-events-none absolute box-border border-[1.5px] border-dashed z-10 transition-colors ${
+              snapGuides?.scaleSnapped ? 'border-sky-500' : 'border-orange-500/95'
+            }`}
             style={{
               left: `${inlineImageBox.boxLeft}px`,
               top: `${inlineImageBox.boxTop}px`,
@@ -1001,6 +1223,20 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 >
                   <FlipHorizontal className="w-3 h-3 shrink-0" />
                   <span>Lật</span>
+                </button>
+              )}
+
+              {onUpdatePhotoCrop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdatePhotoCrop(slotPhoto.id, { mode: 'fill', scale: 1, offsetX: 0, offsetY: 0 }, true);
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 bg-stone-800 hover:bg-sky-600 text-white rounded-lg transition text-[11px] whitespace-nowrap shrink-0"
+                  title="Căn giữa đều và lấp vừa khít khung (hỗ trợ cả khi xoay ảnh)"
+                >
+                  <Maximize2 className="w-3 h-3 shrink-0 text-sky-400" />
+                  <span>Vừa khung</span>
                 </button>
               )}
 
