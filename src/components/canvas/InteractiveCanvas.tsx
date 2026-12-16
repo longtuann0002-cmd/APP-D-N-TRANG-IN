@@ -1195,7 +1195,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
         const rawLabel = selectedSlot?.slot?.presetName || selectedSlot?.slot?.label || 'Khung in';
         const cleanSlotLabel = rawLabel.startsWith('tpl-') ? 'Khung in' : rawLabel;
         return (
-        <div className="fixed md:absolute bottom-[76px] md:bottom-auto md:top-4 left-2 right-2 md:left-1/2 md:right-auto md:-translate-x-1/2 z-20 flex flex-wrap md:flex-nowrap items-center justify-center gap-1.5 md:gap-2 bg-stone-900/95 text-white px-2.5 md:px-4 py-2 md:py-1.5 rounded-2xl shadow-2xl text-xs backdrop-blur-md md:w-max md:max-w-[calc(100%-24px)] border border-white/10 animate-in fade-in duration-150">
+        <div className="fixed md:absolute bottom-[calc(max(env(safe-area-inset-bottom,0px),28px)+66px)] md:bottom-auto md:top-4 left-2 right-2 md:left-1/2 md:right-auto md:-translate-x-1/2 z-20 flex flex-wrap md:flex-nowrap items-center justify-center gap-1.5 md:gap-2 bg-stone-900/95 text-white px-2.5 md:px-4 py-2 md:py-1.5 rounded-2xl shadow-2xl text-xs backdrop-blur-md md:w-max md:max-w-[calc(100%-24px)] border border-white/10 animate-in fade-in duration-150">
           <div className="w-full md:w-auto flex items-center justify-between md:justify-start gap-2 pb-1 md:pb-0 border-b border-white/10 md:border-b-0">
             <span className="shrink-0 whitespace-nowrap text-[11px] md:text-xs truncate max-w-[220px]">
               Ô: <strong className="text-orange-400">
