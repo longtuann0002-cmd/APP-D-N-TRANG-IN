@@ -368,8 +368,30 @@ export const storageManager = {
           switch (row.data_key) {
             case 'projects':
               if (Array.isArray(row.data_value)) {
-                localStorage.setItem(PROJECTS_KEY, JSON.stringify(row.data_value));
-                projectsCount = row.data_value.length;
+                const localProjects = this.getProjects();
+                const localMap = new Map(localProjects.map(p => [p.id, p]));
+                const cloudProjects = row.data_value as Project[];
+                const cloudIds = new Set(cloudProjects.map(p => p.id));
+
+                // Keep whichever copy has the newer updatedAt timestamp
+                const mergedProjects = cloudProjects.map(cp => {
+                  const lp = localMap.get(cp.id);
+                  if (lp && new Date(lp.updatedAt || 0).getTime() > new Date(cp.updatedAt || 0).getTime()) {
+                    return lp;
+                  }
+                  return cp;
+                });
+
+                // Preserve any brand-new local projects created in the last 60s not yet on Cloud
+                const nowMs = Date.now();
+                for (const lp of localProjects) {
+                  if (!cloudIds.has(lp.id) && nowMs - new Date(lp.updatedAt || lp.createdAt || 0).getTime() < 60000) {
+                    mergedProjects.unshift(lp);
+                  }
+                }
+
+                localStorage.setItem(PROJECTS_KEY, JSON.stringify(mergedProjects));
+                projectsCount = mergedProjects.length;
               }
               break;
             case 'customers':

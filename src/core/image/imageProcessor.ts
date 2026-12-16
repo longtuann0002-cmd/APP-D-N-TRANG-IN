@@ -6,7 +6,10 @@ import { PhotoItem } from '../../types';
  */
 export async function getExifRotationDegrees(file: File): Promise<number> {
   try {
-    const exif = await exifr.parse(file, ['Orientation']);
+    const exif = await Promise.race([
+      exifr.parse(file, ['Orientation']),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500))
+    ]);
     if (!exif || !exif.Orientation) return 0;
 
     switch (exif.Orientation) {

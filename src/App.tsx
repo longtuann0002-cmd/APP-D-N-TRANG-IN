@@ -46,6 +46,10 @@ import { EditLogoModal } from './components/brand/EditLogoModal';
 export function App() {
   // Navigation (mặc định vào giao diện chính Đơn hàng khi mở app hoặc F5)
   const [activeTab, setActiveTab] = useState<ActiveTab>('orders');
+  const activeTabRef = useRef<ActiveTab>(activeTab);
+  useEffect(() => {
+    activeTabRef.current = activeTab;
+  }, [activeTab]);
   const [userSidebarCollapsed, setUserSidebarCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem('caos_sidebar_collapsed') === 'true';
@@ -366,6 +370,8 @@ export function App() {
 
   const syncCloudData = useCallback(async (force = false) => {
     if (!isSupabaseConfigured()) return;
+    // Never auto-pull on window focus while actively editing/uploading photos in Editor
+    if (!force && activeTabRef.current === 'editor') return;
     const now = Date.now();
     if (!force && now - lastSyncRef.current < 8000) return;
     lastSyncRef.current = now;
