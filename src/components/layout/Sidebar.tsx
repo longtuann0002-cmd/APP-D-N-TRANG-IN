@@ -59,29 +59,31 @@ export const Sidebar: React.FC<SidebarProps> = ({
         collapsed ? 'w-16' : 'w-56'
       }`}
     >
-      {/* Top Logo */}
+      {/* Top Logo (Image-only when uploaded, clean add-logo button otherwise) */}
       <div>
         <div className={`h-14 flex items-center border-b border-studio-border/60 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
           <div 
-            className="flex items-center gap-2.5 cursor-pointer group" 
+            className="flex items-center gap-2.5 cursor-pointer group min-w-0" 
             onClick={onOpenEditLogo || (() => onSelectTab('orders'))}
-            title="Nhấn để đổi logo & tên tiệm"
+            title="Nhấn để thêm hoặc đổi ảnh logo"
           >
-            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold shadow-sm shadow-stone-900/30 overflow-hidden shrink-0">
-              {shopInfo?.logoUrl ? (
-                <img src={shopInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
-              ) : (
-                <span className="text-base tracking-tighter">{shopInfo?.name?.charAt(0).toUpperCase() || 'C'}</span>
-              )}
-            </div>
-            {!collapsed && (
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-lg text-stone-900 tracking-tight">{shopInfo?.name || 'Caos'}</span>
-                <span className="text-[10px] bg-stone-900 text-orange-400 px-1.5 py-0.5 rounded font-black uppercase tracking-wider">
-                  {shopInfo?.tagline || 'Print'}
-                </span>
-                <span className="text-stone-300 group-hover:text-stone-700 text-xs">✏️</span>
-              </div>
+            {shopInfo?.logoUrl ? (
+              <img
+                src={shopInfo.logoUrl}
+                alt={shopInfo.name || 'Logo'}
+                className={collapsed ? 'w-8 h-8 rounded-lg object-contain' : 'h-9 w-auto max-w-[168px] object-contain'}
+              />
+            ) : (
+              <>
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold shadow-sm shadow-stone-900/30 shrink-0">
+                  <span className="text-base tracking-tighter">{shopInfo?.name?.charAt(0).toUpperCase() || 'C'}</span>
+                </div>
+                {!collapsed && (
+                  <span className="text-xs font-semibold text-stone-500 group-hover:text-stone-900 transition truncate">
+                    + Thêm ảnh logo
+                  </span>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -132,49 +134,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      {/* Bottom Section */}
-      <div className="p-2 border-t border-studio-border/60 space-y-2">
-        {/* Studio Info / User card */}
-        {collapsed ? (
-          <div className="flex justify-center">
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="relative w-9 h-9 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs flex items-center justify-center shadow-xs transition active:scale-95"
-              title={currentUser ? `${currentUser.fullName} (${currentUser.isCloud ? 'Cloud' : 'Offline'})` : 'Nhấn để đăng nhập tiệm'}
-            >
-              <span>{currentUser?.fullName ? currentUser.fullName.charAt(0).toUpperCase() : 'C'}</span>
-              <span className={`absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-white ${
-                currentUser ? (currentUser.isCloud ? 'bg-emerald-500' : 'bg-amber-400') : 'bg-stone-400'
-              }`} />
-            </button>
-          </div>
-        ) : (
-          <div 
-            onClick={onOpenAuth}
-            className="bg-stone-50 hover:bg-stone-100/90 border border-stone-200/80 rounded-xl p-2.5 cursor-pointer transition group shadow-2xs"
-            title="Nhấn để xem thông tin tài khoản"
-          >
-            <div className="flex items-center justify-between text-xs font-semibold text-stone-800 mb-0.5">
-              <span className="truncate max-w-[105px]">
-                {currentUser ? currentUser.fullName : 'Caos Studio'}
-              </span>
-              <span className={`text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded-full ${
-                currentUser 
-                  ? (currentUser.isCloud ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700') 
-                  : 'bg-stone-200 text-stone-600'
-              }`}>
-                {currentUser ? (currentUser.isCloud ? 'Cloud' : 'Offline') : 'Chưa đăng nhập'}
-              </span>
-            </div>
-            <p className="text-[10px] text-stone-500 truncate">
-              {currentUser ? currentUser.email : 'Nhấn để đăng nhập tiệm'}
-            </p>
-          </div>
-        )}
-
-        {/* Action icons */}
-        <div className={`flex items-center pt-1 ${collapsed ? 'flex-col gap-1' : 'justify-between px-1'}`}>
+      {/* Bottom Section (kept minimal; account & Cloud status live in TopBar) */}
+      <div className="p-2 border-t border-studio-border/60">
+        <div className={`flex items-center ${collapsed ? 'flex-col gap-1' : 'justify-between px-1'}`}>
           <button
             onClick={onOpenCalibration}
             className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 rounded-md transition flex items-center gap-1.5 text-xs"
@@ -182,19 +144,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           >
             <Printer className="w-4 h-4 shrink-0" />
             {!collapsed && <span className="text-[11px] font-medium">Máy in</span>}
-          </button>
-
-          <button
-            onClick={onOpenAuth}
-            className={`p-1.5 rounded-md transition flex items-center gap-1 text-xs ${
-              isSupabaseConnected 
-                ? 'text-emerald-600 hover:bg-emerald-50' 
-                : 'text-stone-500 hover:text-stone-900 hover:bg-stone-200/60'
-            }`}
-            title={isSupabaseConnected ? 'Đã kết nối Supabase Cloud' : 'Chế độ lưu trữ Offline / Cấu hình Cloud'}
-          >
-            <Database className="w-4 h-4 shrink-0" />
-            {!collapsed && <span className="text-[11px] font-medium">{isSupabaseConnected ? 'Cloud' : 'Cục bộ'}</span>}
           </button>
 
           <button

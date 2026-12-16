@@ -1265,30 +1265,23 @@ export function App() {
               <div 
                 onClick={() => setIsEditLogoModalOpen(true)}
                 className="flex items-center gap-2 cursor-pointer active:scale-95 transition group min-w-0"
-                title="Nhấn để đổi logo & tên tiệm"
+                title="Nhấn để thêm hoặc đổi ảnh logo"
               >
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm overflow-hidden shrink-0 border border-stone-800">
-                  {shopInfo.logoUrl ? (
-                    <img src={shopInfo.logoUrl} alt="Logo" className="w-full h-full object-cover" />
-                  ) : (
+                {shopInfo.logoUrl ? (
+                  <img src={shopInfo.logoUrl} alt={shopInfo.name || 'Logo'} className="h-8 w-auto max-w-[120px] object-contain shrink-0" />
+                ) : (
+                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0 border border-stone-800">
                     <span>{shopInfo.name.charAt(0).toUpperCase() || 'C'}</span>
-                  )}
-                </div>
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="font-extrabold text-stone-950 text-base tracking-tight truncate">{shopInfo.name || 'Caos'}</span>
-                  {activeTab === 'orders' ? (
-                    <span className="text-[9px] bg-stone-900 text-orange-400 px-1.5 py-0.5 rounded font-black uppercase tracking-wider shrink-0">
-                      {shopInfo.tagline || 'Print'}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] bg-stone-100 text-stone-700 border border-stone-200/80 px-2 py-0.5 rounded-full font-bold shrink-0">
-                      {activeTab === 'templates' && 'Kho mẫu'}
-                      {activeTab === 'customers' && 'Khách hàng'}
-                      {activeTab === 'pricing' && 'Bảng giá'}
-                      {activeTab === 'analytics' && 'Báo cáo'}
-                    </span>
-                  )}
-                </div>
+                  </div>
+                )}
+                {activeTab !== 'orders' && (
+                  <span className="text-[10px] bg-stone-100 text-stone-700 border border-stone-200/80 px-2 py-0.5 rounded-full font-bold shrink-0">
+                    {activeTab === 'templates' && 'Kho mẫu'}
+                    {activeTab === 'customers' && 'Khách hàng'}
+                    {activeTab === 'pricing' && 'Bảng giá'}
+                    {activeTab === 'analytics' && 'Báo cáo'}
+                  </span>
+                )}
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {activeTab === 'orders' ? (
