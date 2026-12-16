@@ -952,14 +952,16 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
 
   const [internalScale, setInternalScale] = useState<number>(2.0);
   const scale = externalScale !== undefined ? externalScale : internalScale;
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
   const setScale = useCallback((valOrFn: number | ((prev: number) => number)) => {
-    const nextVal = typeof valOrFn === 'function' ? valOrFn(scale) : valOrFn;
+    const nextVal = typeof valOrFn === 'function' ? valOrFn(scaleRef.current) : valOrFn;
     if (onChangeScale) {
       onChangeScale(nextVal);
     } else {
       setInternalScale(nextVal);
     }
-  }, [scale, onChangeScale]);
+  }, [onChangeScale]);
 
   const [hoveredSlotId, setHoveredSlotId] = useState<string | null>(null);
   const [dragOverSlotId, setDragOverSlotId] = useState<string | null>(null);
@@ -1019,12 +1021,16 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
     setScale(Math.max(0.6, Math.min(4.0, Math.round(idealScale * 10) / 10)));
   }, [currentPage, pages.length, setScale]);
 
-  // Auto fit on mobile mount
+  // Auto fit on mobile mount (or when paper dimensions change, never overriding manual user zoom)
+  const lastAutoFitPaperKeyRef = useRef<string | null>(null);
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+    if (typeof window === 'undefined' || window.innerWidth >= 768 || !currentPage) return;
+    const key = `${currentPage.paperWidth}x${currentPage.paperHeight}`;
+    if (lastAutoFitPaperKeyRef.current !== key) {
+      lastAutoFitPaperKeyRef.current = key;
       fitToScreen();
     }
-  }, [fitToScreen]);
+  }, [currentPage?.paperWidth, currentPage?.paperHeight, fitToScreen]);
 
   // Expose fitToScreen and scrollToPage to parent via ref
   useImperativeHandle(ref, () => ({
@@ -1160,11 +1166,6 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
       window.removeEventListener('mouseup', onMouseUp);
     };
   }, []); // no dependencies — reads live values via refs
-
-  const scaleRef = useRef(scale);
-  useEffect(() => {
-    scaleRef.current = scale;
-  }, [scale]);
 
   // Mobile 2-finger pinch-to-zoom for the sheet viewport (when not inline-cropping a photo)
   useEffect(() => {
@@ -1525,7 +1526,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
 
       {/* Mobile Sheet Zoom Pill (Top-Right, Mobile Only) */}
       {!showAllPagesView && (
-        <div className="flex md:hidden absolute top-2.5 right-2.5 z-10 items-center gap-0.5 bg-white/95 backdrop-blur-xs px-1.5 py-1 rounded-full shadow-md border border-stone-200/90 text-xs">
+        <div className="flex md:hidden absolute top-2.5 right-2.5 z-30 items-center gap-0.5 bg-white/95 backdrop-blur-xs px-1.5 py-1 rounded-full shadow-md border border-stone-200/90 text-xs">
           <button
             type="button"
             onClick={() => setScale(prev => Math.max(0.5, Math.round((prev - 0.25) * 100) / 100))}
