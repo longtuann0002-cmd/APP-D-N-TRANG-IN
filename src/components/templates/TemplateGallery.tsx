@@ -205,7 +205,7 @@ export const TemplateGallery: React.FC<TemplateGalleryProps> = ({
       <div 
         className="relative z-20 bg-white border-b border-studio-border px-4 md:px-8 py-2.5 md:py-3 md:h-16 flex flex-col md:flex-row md:items-center justify-between shrink-0 gap-2.5 md:gap-3"
       >
-        <div>
+        <div className="hidden md:block">
           <div className="flex items-center gap-2">
             <span className="text-xs bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">Kho mẫu</span>
             <h1 className="text-lg md:text-xl font-bold text-stone-900 tracking-tight">Chọn mẫu, tạo đơn ngay</h1>

@@ -396,7 +396,7 @@ export const OrdersDashboard: React.FC<OrdersDashboardProps> = ({
                                 e.stopPropagation();
                                 onChangeProjectStatus(proj.id, s.id);
                               }}
-                              className={`flex items-center gap-0.5 transition-colors ${
+                              className={`flex items-center gap-0.5 whitespace-nowrap transition-colors ${
                                 isCurrent 
                                   ? 'font-bold text-orange-600' 
                                   : isPassed 

@@ -169,7 +169,7 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
 
   return (
     <header 
-      className="safe-area-top-header relative border-b border-stone-200 px-3 flex items-center justify-between shrink-0 select-none z-30 pb-2 md:py-0 md:h-12"
+      className="safe-area-top-header relative border-b border-stone-200 px-3 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0 select-none z-30 pb-2 md:py-0 md:h-12"
     >
       
       {/* Left: Back Arrow + Editable Order Name + Status Badge */}
@@ -427,7 +427,7 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
         )}
 
         {/* Undo / Redo */}
-        <div className="flex items-center gap-0.5 border-l border-stone-200 pl-1.5">
+        <div className="flex items-center gap-0.5 border-l border-stone-200 pl-1.5 shrink-0">
           <button
             disabled={!canUndo}
             onClick={onUndo}

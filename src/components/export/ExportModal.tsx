@@ -41,7 +41,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setProgressStatus('Đang chuẩn bị dữ liệu xuất in...');
     setErrorMessage(null);
 
-    const safeName = (projectName || 'PhotoDesk_In_An').replace(/[/\\?%*:|"<>]/g, '_');
+    const safeName = (projectName || 'CaosPrint_In_An').replace(/[/\\?%*:|"<>]/g, '_');
     const targetPageIndex = scope === 'current' ? currentPageIndex : undefined;
 
     const effectiveLayoutConfig = {
@@ -96,7 +96,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     setProgressStatus('Đang tạo trang in chuẩn vật lý mm...');
     setErrorMessage(null);
 
-    const safeName = (projectName || 'PhotoDesk_In_An').replace(/[/\\?%*:|"<>]/g, '_');
+    const safeName = (projectName || 'CaosPrint_In_An').replace(/[/\\?%*:|"<>]/g, '_');
     const targetPageIndex = scope === 'current' ? currentPageIndex : undefined;
 
     const effectiveLayoutConfig = {

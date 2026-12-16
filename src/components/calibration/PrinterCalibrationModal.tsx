@@ -82,7 +82,7 @@ export const PrinterCalibrationModal: React.FC<PrinterCalibrationModalProps> = (
 
     const pdfBytes = await pdfDoc.save();
     const blob = new Blob([pdfBytes as unknown as BlobPart], { type: 'application/pdf' });
-    saveAs(blob, 'PhotoDesk_To_Can_Le_10mm.pdf');
+    saveAs(blob, 'CaosPrint_To_Can_Le_10mm.pdf');
   };
 
   const handleSave = () => {
