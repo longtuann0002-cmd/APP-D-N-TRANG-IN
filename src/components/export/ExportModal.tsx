@@ -71,7 +71,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           photosMap,
           dpi,
           pageIndexToExport: targetPageIndex,
-          zipFilename: `${safeName}_${dpi}dpi.zip`,
+          baseFilename: safeName,
           onProgress: (pct, status) => {
             setProgressPercent(pct);
             setProgressStatus(status);
@@ -197,7 +197,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
                 </div>
                 <div>
                   <span className="font-bold block">Ảnh JPG (DPI cao)</span>
-                  <span className="text-[10px] opacity-75">300 - 600 DPI, nén ZIP toàn bộ trang</span>
+                  <span className="text-[10px] opacity-75">300 - 600 DPI, tải thẳng file ảnh JPG</span>
                 </div>
               </button>
             </div>
@@ -323,7 +323,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               title="Tải file PDF hoặc ảnh về máy tính để lưu trữ"
             >
               <FileDown className="w-4 h-4 text-stone-600" />
-              <span>{isExporting ? 'Đang xuất...' : exportFormat === 'pdf' ? 'Tải file PDF' : 'Tải gói ảnh JPG'}</span>
+              <span>{isExporting ? 'Đang xuất...' : exportFormat === 'pdf' ? 'Tải file PDF' : 'Tải ảnh JPG'}</span>
             </button>
             <button
               type="button"

@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import fileSaver from 'file-saver';
 const saveAs = (fileSaver as any).saveAs || fileSaver;
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem } from '../../types';
@@ -12,7 +11,8 @@ export interface ImageExportOptions {
   layoutConfig: LayoutConfig;
   photosMap: Map<string, PhotoItem>;
   dpi: ExportDpi;
-  pageIndexToExport?: number; // if undefined, export all pages as ZIP
+  pageIndexToExport?: number; // if undefined, export all pages directly as JPG files
+  baseFilename?: string;
   zipFilename?: string;
   onProgress?: (percent: number, status: string) => void;
 }
@@ -80,7 +80,7 @@ export async function renderPageToBlob(
 }
 
 /**
- * Exports single page or all pages as high resolution JPG / ZIP
+ * Exports single page or all pages directly as high-resolution JPG files (no ZIP)
  */
 export async function exportToJpg(options: ImageExportOptions): Promise<void> {
   const {
@@ -90,12 +90,15 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
     photosMap,
     dpi,
     pageIndexToExport,
-    zipFilename = 'photodesk_in_an_jpg.zip',
+    baseFilename,
+    zipFilename,
     onProgress
   } = options;
 
+  const cleanBase = (baseFilename || (zipFilename ? zipFilename.replace(/\.zip$/i, '') : 'CaosPrint'))
+    .replace(/[/\\?%*:|"<>]/g, '_');
+
   if (pageIndexToExport !== undefined) {
-    // Export single page directly
     if (onProgress) onProgress(30, `Đang tạo ảnh trang ${pageIndexToExport + 1} (${dpi} DPI)...`);
     const blob = await renderPageToBlob(
       pages[pageIndexToExport],
@@ -105,19 +108,17 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
       dpi
     );
     if (onProgress) onProgress(90, 'Đang tải file ảnh về máy...');
-    saveAs(blob, `photodesk_trang_${pageIndexToExport + 1}_${dpi}dpi.jpg`);
+    saveAs(blob, `${cleanBase}_trang_${pageIndexToExport + 1}_${dpi}dpi.jpg`);
     if (onProgress) onProgress(100, 'Hoàn thành!');
     return;
   }
 
-  // Export all pages into a ZIP archive
-  const zip = new JSZip();
+  // Export all pages directly as individual .jpg files (no ZIP packaging)
   const total = pages.length;
-
   for (let idx = 0; idx < total; idx++) {
     if (onProgress) {
-      const pct = Math.round(10 + (idx / total) * 75);
-      onProgress(pct, `Đang kết xuất ảnh trang ${idx + 1}/${total} (${dpi} DPI)...`);
+      const pct = Math.round(10 + ((idx + 0.5) / total) * 85);
+      onProgress(pct, `Đang xuất & tải trực tiếp ảnh tờ ${idx + 1}/${total} (${dpi} DPI)...`);
     }
 
     const blob = await renderPageToBlob(
@@ -128,17 +129,12 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
       dpi
     );
 
-    zip.file(`trang_${idx + 1}_${dpi}dpi.jpg`, blob);
+    saveAs(blob, `${cleanBase}_to_${idx + 1}_${dpi}dpi.jpg`);
+
+    if (idx < total - 1) {
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
 
-  if (onProgress) onProgress(90, 'Đang nén file ZIP in ấn...');
-  const zipContent = await zip.generateAsync({ type: 'blob' }, (metadata) => {
-    if (onProgress) {
-      const pct = Math.round(85 + (metadata.percent / 100) * 12);
-      onProgress(pct, `Đang nén: ${Math.round(metadata.percent)}%`);
-    }
-  });
-
-  saveAs(zipContent, zipFilename);
-  if (onProgress) onProgress(100, 'Hoàn thành tải gói file in ấn ZIP!');
+  if (onProgress) onProgress(100, `Hoàn thành tải ${total} ảnh JPG!`);
 }

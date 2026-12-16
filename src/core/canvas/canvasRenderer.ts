@@ -794,22 +794,22 @@ export function renderSheetToCanvas(
     // 4. Draw cut lines or crop marks
     if (showCutLines && layoutConfig.cutLineStyle !== 'none') {
       ctx.save();
-      const cutStrokeWidth = Math.max(1, Math.round(0.18 * scale));
+      const cutStrokeWidth = Math.max(0.75, 0.08 * scale);
 
       if (layoutConfig.cutLineStyle === 'dashed') {
-        ctx.strokeStyle = 'rgba(51, 65, 85, 0.65)';
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
         ctx.setLineDash([Math.max(3, Math.round(2 * scale)), Math.max(2, Math.round(1.5 * scale))]);
         ctx.lineWidth = cutStrokeWidth;
         ctx.strokeRect(slotX, slotY, slotW, slotH);
       } else if (layoutConfig.cutLineStyle === 'solid') {
-        ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+        ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
         ctx.lineWidth = cutStrokeWidth;
         ctx.strokeRect(slotX, slotY, slotW, slotH);
       } else if (layoutConfig.cutLineStyle === 'cropmarks') {
         // Professional crop tick marks extending 3mm outside
         const markLen = 3 * scale;
-        ctx.strokeStyle = '#1e293b';
-        ctx.lineWidth = Math.max(1, Math.round(0.2 * scale));
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.75)';
+        ctx.lineWidth = Math.max(0.75, 0.09 * scale);
         // Top-left
         ctx.beginPath();
         ctx.moveTo(slotX - markLen, slotY); ctx.lineTo(slotX, slotY);
@@ -849,8 +849,8 @@ export function renderSheetToCanvas(
   // 6. Draw Full-width Non-destructive Guillotine Cut Lines across the sheet
   if (showCutLines && layoutConfig.cutLineStyle === 'solid') {
     ctx.save();
-    const cutLineWidth = Math.max(1, Math.round(0.18 * scale));
-    ctx.strokeStyle = 'rgba(30, 41, 59, 0.6)';
+    const cutLineWidth = Math.max(0.75, 0.08 * scale);
+    ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
     ctx.lineWidth = cutLineWidth;
 
     const segments = getSafeCutLineSegments(page.placedPhotos, page.paperWidth, page.paperHeight);
