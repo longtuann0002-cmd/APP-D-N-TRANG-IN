@@ -1260,28 +1260,16 @@ export function App() {
           <header 
             className="safe-area-top-header relative z-30 flex md:hidden flex-col border-b border-stone-200/90 shrink-0 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
-            {/* Row 1: Brand / Screen Title & Actions */}
+            {/* Row 1: Screen Title & Actions */}
             <div className="flex items-center justify-between px-4 pt-1 pb-2.5 gap-2">
-              <div 
-                onClick={() => setIsEditLogoModalOpen(true)}
-                className="flex items-center gap-2 cursor-pointer active:scale-95 transition group min-w-0"
-                title="Nhấn để thêm hoặc đổi ảnh logo"
-              >
-                {shopInfo.logoUrl ? (
-                  <img src={shopInfo.logoUrl} alt={shopInfo.name || 'Logo'} className="h-8 w-auto max-w-[120px] object-contain shrink-0" />
-                ) : (
-                  <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shrink-0 border border-stone-800">
-                    <span>{shopInfo.name.charAt(0).toUpperCase() || 'C'}</span>
-                  </div>
-                )}
-                {activeTab !== 'orders' && (
-                  <span className="text-[10px] bg-stone-100 text-stone-700 border border-stone-200/80 px-2 py-0.5 rounded-full font-bold shrink-0">
-                    {activeTab === 'templates' && 'Kho mẫu'}
-                    {activeTab === 'customers' && 'Khách hàng'}
-                    {activeTab === 'pricing' && 'Bảng giá'}
-                    {activeTab === 'analytics' && 'Báo cáo'}
-                  </span>
-                )}
+              <div className="flex items-center gap-2 min-w-0">
+                <h1 className="font-extrabold text-stone-950 text-lg tracking-tight truncate">
+                  {activeTab === 'orders' && 'Đơn hàng'}
+                  {activeTab === 'templates' && 'Kho mẫu'}
+                  {activeTab === 'customers' && 'Khách hàng'}
+                  {activeTab === 'pricing' && 'Bảng giá'}
+                  {activeTab === 'analytics' && 'Báo cáo'}
+                </h1>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {activeTab === 'orders' ? (
@@ -1364,8 +1352,6 @@ export function App() {
               statusCounts={statusCounts}
               isSupabaseConnected={supabaseConnected}
               currentUser={currentUser}
-              shopInfo={shopInfo}
-              onOpenEditLogo={() => setIsEditLogoModalOpen(true)}
             />
           </div>
         )}
