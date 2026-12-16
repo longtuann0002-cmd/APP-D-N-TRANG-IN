@@ -13,6 +13,8 @@ interface TopBarProps {
   statusCounts: Record<OrderStatus | 'all', number>;
   isSupabaseConnected: boolean;
   currentUser: UserProfile | null;
+  shopInfo?: { name: string; tagline: string; logoUrl?: string };
+  onOpenEditLogo?: () => void;
 }
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -24,7 +26,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenAuth,
   statusCounts,
   isSupabaseConnected,
-  currentUser
+  currentUser,
+  shopInfo,
+  onOpenEditLogo
 }) => {
   const tabs: { id: OrderStatus | 'all'; label: string }[] = [
     { id: 'processing', label: 'Đang xử lý' },
@@ -37,8 +41,31 @@ export const TopBar: React.FC<TopBarProps> = ({
 
   return (
     <header className="h-14 bg-white border-b border-studio-border px-5 flex items-center justify-between gap-4 z-20">
-      {/* Status filter pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+      {/* Left: Shop Logo + Status filter pills */}
+      <div className="flex items-center gap-3 min-w-0">
+        <button
+          type="button"
+          onClick={onOpenEditLogo}
+          className="flex items-center shrink-0 cursor-pointer active:scale-95 transition"
+          title="Nhấn để thêm hoặc đổi ảnh logo"
+        >
+          {shopInfo?.logoUrl ? (
+            <img
+              src={shopInfo.logoUrl}
+              alt={shopInfo.name || 'Logo'}
+              className="h-9 w-auto max-w-[110px] object-contain"
+            />
+          ) : (
+            <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold text-sm shadow-xs">
+              <span>{shopInfo?.name?.charAt(0).toUpperCase() || 'C'}</span>
+            </div>
+          )}
+        </button>
+
+        <div className="h-5 w-px bg-stone-200 shrink-0" />
+
+        {/* Status filter pills */}
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
         {tabs.map((tab) => {
           const isSelected = currentStatusFilter === tab.id;
           const count = statusCounts[tab.id] || 0;
@@ -61,6 +88,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           );
         })}
+        </div>
       </div>
 
       {/* Right controls: search + action button + profile */}

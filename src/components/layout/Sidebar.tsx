@@ -59,33 +59,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
         collapsed ? 'w-16' : 'w-56'
       }`}
     >
-      {/* Top Logo (Image-only when uploaded, clean add-logo button otherwise) */}
+      {/* Top Menu Header + Collapse Toggle (aligned with TopBar h-14) */}
       <div>
-        <div className={`h-14 flex items-center border-b border-studio-border/60 ${collapsed ? 'justify-center px-2' : 'px-4'}`}>
-          <div 
-            className="flex items-center gap-2.5 cursor-pointer group min-w-0" 
-            onClick={onOpenEditLogo || (() => onSelectTab('orders'))}
-            title="Nhấn để thêm hoặc đổi ảnh logo"
+        <div className={`h-14 flex items-center border-b border-studio-border/60 ${collapsed ? 'justify-center px-2' : 'justify-between px-4'}`}>
+          {!collapsed && (
+            <span className="text-[11px] font-bold uppercase tracking-wider text-stone-400">
+              Quản lý tiệm
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="p-1.5 rounded-lg bg-white border border-stone-200/90 shadow-2xs text-stone-600 hover:text-stone-900 hover:border-stone-300 hover:bg-stone-50 active:scale-95 transition flex items-center justify-center"
+            title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
+            aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
           >
-            {shopInfo?.logoUrl ? (
-              <img
-                src={shopInfo.logoUrl}
-                alt={shopInfo.name || 'Logo'}
-                className={collapsed ? 'w-8 h-8 rounded-lg object-contain' : 'h-9 w-auto max-w-[168px] object-contain'}
-              />
-            ) : (
-              <>
-                <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-stone-900 via-stone-800 to-orange-500 flex items-center justify-center text-white font-extrabold shadow-sm shadow-stone-900/30 shrink-0">
-                  <span className="text-base tracking-tighter">{shopInfo?.name?.charAt(0).toUpperCase() || 'C'}</span>
-                </div>
-                {!collapsed && (
-                  <span className="text-xs font-semibold text-stone-500 group-hover:text-stone-900 transition truncate">
-                    + Thêm ảnh logo
-                  </span>
-                )}
-              </>
-            )}
-          </div>
+            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
+          </button>
         </div>
 
         {/* Navigation Items */}
@@ -134,28 +124,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </nav>
       </div>
 
-      {/* Bottom Section (kept minimal; account & Cloud status live in TopBar) */}
+      {/* Bottom Section (Printer Calibration only) */}
       <div className="p-2 border-t border-studio-border/60">
-        <div className={`flex items-center ${collapsed ? 'flex-col gap-1' : 'justify-between px-1'}`}>
-          <button
-            onClick={onOpenCalibration}
-            className="p-1.5 text-stone-500 hover:text-stone-900 hover:bg-stone-200/60 rounded-md transition flex items-center gap-1.5 text-xs"
-            title="Căn lề máy in"
-          >
-            <Printer className="w-4 h-4 shrink-0" />
-            {!collapsed && <span className="text-[11px] font-medium">Máy in</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="p-1.5 rounded-lg bg-white border border-stone-200/90 shadow-2xs text-stone-600 hover:text-stone-900 hover:border-stone-300 hover:bg-stone-50 active:scale-95 transition flex items-center justify-center"
-            title={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
-            aria-label={collapsed ? 'Mở rộng thanh menu' : 'Thu gọn thanh menu'}
-          >
-            {collapsed ? <ChevronRight className="w-4 h-4" /> : <ChevronLeft className="w-4 h-4" />}
-          </button>
-        </div>
+        <button
+          onClick={onOpenCalibration}
+          className={`w-full p-2 text-stone-600 hover:text-stone-900 hover:bg-stone-200/60 rounded-lg transition flex items-center text-xs ${
+            collapsed ? 'justify-center' : 'gap-2.5 px-3'
+          }`}
+          title="Căn lề máy in"
+        >
+          <Printer className="w-4 h-4 shrink-0" />
+          {!collapsed && <span className="text-xs font-medium">Căn lề máy in</span>}
+        </button>
       </div>
     </aside>
   );

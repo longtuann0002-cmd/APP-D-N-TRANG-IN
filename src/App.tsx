@@ -1364,6 +1364,8 @@ export function App() {
               statusCounts={statusCounts}
               isSupabaseConnected={supabaseConnected}
               currentUser={currentUser}
+              shopInfo={shopInfo}
+              onOpenEditLogo={() => setIsEditLogoModalOpen(true)}
             />
           </div>
         )}
