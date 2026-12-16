@@ -38,6 +38,8 @@ interface InteractiveCanvasProps {
   onUpdatePhotoCrop?: (photoId: string, cropSettings: PhotoCropSettings, commitToStorage?: boolean) => void;
   onAdjustFilterInSlot?: (slotId: string) => void;
   onRemovePhotoFromSlot?: (slotId: string) => void;
+  onDeletePage?: (pageIndex: number) => void;
+  onDeleteEmptyPages?: () => void;
   scale?: number;
   onChangeScale?: (newScale: number) => void;
   // Controlled all-pages view from EditorTopBar
@@ -49,6 +51,7 @@ interface InteractiveCanvasProps {
 interface PageCanvasProps {
   page: SheetLayout;
   pageIndex: number;
+  totalPages: number;
   isActive: boolean;
   scale: number;
   paperConfig: PaperConfig;
@@ -65,12 +68,14 @@ interface PageCanvasProps {
   onHoverSlot: (slotId: string | null) => void;
   onDragOverSlot: (slotId: string | null) => void;
   onDropPhoto: (slotId: string, photoId: string) => void;
+  onDeletePage?: (pageIndex: number) => void;
   onScrollToPage?: (idx: number) => void;
 }
 
 const SingleSheetView: React.FC<PageCanvasProps> = ({
   page,
   pageIndex,
+  totalPages,
   isActive,
   scale,
   paperConfig,
@@ -87,6 +92,7 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
   onHoverSlot,
   onDragOverSlot,
   onDropPhoto,
+  onDeletePage,
   onScrollToPage
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -467,8 +473,8 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       id={'sheet-page-' + pageIndex}
       className="flex flex-col items-start shrink-0 select-none transition-all"
     >
-      {/* Top Page Badge matching PicDesk screenshot */}
-      <div className="mb-2">
+      {/* Top Page Badge + Delete Page Button when multiple sheets exist */}
+      <div className="mb-2 flex items-center gap-1.5">
         <button
           type="button"
           onClick={() => onSelectPage(pageIndex)}
@@ -480,6 +486,20 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
         >
           <span>Tờ {pageIndex + 1}</span>
         </button>
+        {totalPages > 1 && onDeletePage && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onDeletePage(pageIndex);
+            }}
+            className="px-2 py-1 rounded-full text-[11px] font-semibold bg-white/95 text-stone-500 hover:text-red-600 hover:bg-red-50 border border-stone-200 hover:border-red-200 transition shadow-xs flex items-center gap-1"
+            title={`Xóa Tờ ${pageIndex + 1}`}
+          >
+            <Trash2 className="w-3 h-3" />
+            <span>Xóa tờ</span>
+          </button>
+        )}
       </div>
 
       {/* Sheet White Paper Container */}
@@ -577,6 +597,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
   onUpdatePhotoCrop,
   onAdjustFilterInSlot,
   onRemovePhotoFromSlot,
+  onDeletePage,
+  onDeleteEmptyPages,
   scale: externalScale,
   onChangeScale,
   showAllPagesView: externalShowAllPagesView,
@@ -1001,6 +1023,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 key={pIdx}
                 page={page}
                 pageIndex={pIdx}
+                totalPages={pages.length}
                 isActive={currentPageIndex === pIdx}
                 scale={scale}
                 paperConfig={paperConfig}
@@ -1023,6 +1046,7 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                 onHoverSlot={setHoveredSlotId}
                 onDragOverSlot={setDragOverSlotId}
                 onDropPhoto={onDropPhotoOnSlot}
+                onDeletePage={onDeletePage}
               />
             ))}
           </div>
@@ -1107,6 +1131,28 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
             <ChevronRight className="w-3.5 h-3.5" />
           </button>
         </div>
+
+        {onDeleteEmptyPages && pages.length > 1 && (() => {
+          const emptyCount = pages.filter(pg =>
+            !pg.placedPhotos.some(s => !!s.photoId || (s.subPhotos && s.subPhotos.some(pid => !!pid)))
+          ).length;
+          const deletableEmpty = Math.min(emptyCount, pages.length - 1);
+          if (deletableEmpty <= 0) return null;
+          return (
+            <>
+              <div className="h-3 w-[1px] bg-stone-200 mx-1" />
+              <button
+                type="button"
+                onClick={onDeleteEmptyPages}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-red-600 hover:bg-red-50 transition whitespace-nowrap"
+                title="Xóa toàn bộ các tờ giấy trống chưa xếp ảnh"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Xóa {deletableEmpty} tờ trống</span>
+              </button>
+            </>
+          );
+        })()}
 
         <div className="h-3 w-[1px] bg-stone-200 mx-1" />
 

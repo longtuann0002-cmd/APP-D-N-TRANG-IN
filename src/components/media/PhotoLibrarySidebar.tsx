@@ -38,6 +38,7 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'duplicate' | 'unused'>('all');
 
   // Compute duplicate photos (photos assigned to > 1 slot)
@@ -77,18 +78,31 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
     if (validFiles.length === 0) return;
 
     setIsUploading(true);
-    const processed: PhotoItem[] = [];
-    for (let i = 0; i < validFiles.length; i++) {
-      try {
-        const item = await processUploadedFile(validFiles[i]);
-        processed.push(item);
-      } catch (err) {
-        console.error('Error processing photo:', err);
+    setUploadProgress({ done: 0, total: validFiles.length });
+
+    // Process in parallel batches of 4 and stream into UI immediately
+    const BATCH_SIZE = 4;
+    let doneCount = 0;
+    for (let i = 0; i < validFiles.length; i += BATCH_SIZE) {
+      const chunk = validFiles.slice(i, i + BATCH_SIZE);
+      const results = await Promise.all(
+        chunk.map((f) =>
+          processUploadedFile(f).catch((err) => {
+            console.error('Error processing photo:', err);
+            return null;
+          })
+        )
+      );
+      const validItems = results.filter((item): item is PhotoItem => item !== null);
+      if (validItems.length > 0) {
+        onAddPhotos(validItems);
       }
+      doneCount += chunk.length;
+      setUploadProgress({ done: doneCount, total: validFiles.length });
     }
 
-    onAddPhotos(processed);
     setIsUploading(false);
+    setUploadProgress(null);
   };
 
   const handleDragStart = (e: React.DragEvent, photoId: string) => {
@@ -128,7 +142,13 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
             className="flex items-center gap-1 px-2 py-0.5 bg-stone-100 hover:bg-stone-200 text-stone-800 text-xs font-semibold rounded-lg transition active:scale-95 disabled:opacity-50"
           >
             <Plus className="w-3 h-3" />
-            <span>{isUploading ? 'Đang tải...' : 'Thêm ảnh'}</span>
+            <span>
+              {isUploading
+                ? uploadProgress
+                  ? `Đang tải ${uploadProgress.done}/${uploadProgress.total}...`
+                  : 'Đang tải...'
+                : 'Thêm ảnh'}
+            </span>
           </button>
         </div>
 
@@ -261,6 +281,8 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                   <img
                     src={photo.url}
                     alt={photo.originalName}
+                    loading="lazy"
+                    decoding="async"
                     className={`w-full h-full object-cover transition-transform ${isUsed ? 'brightness-90' : ''}`}
                     style={{
                       transform: `rotate(${photo.rotation || 0}deg) ${photo.flipHorizontal ? 'scaleX(-1)' : ''}`

@@ -610,19 +610,62 @@ export function App() {
 
   // Add photos to active project photo library WITHOUT auto-placing them into frames
   const handleAddPhotos = (newPhotos: PhotoItem[]) => {
-    if (!activeProject) return;
-    const combinedPhotos = [...activeProject.photos, ...newPhotos];
+    setActiveProject(prev => {
+      if (!prev) return prev;
+      const updated: Project = {
+        ...prev,
+        photos: [...prev.photos, ...newPhotos],
+        updatedAt: new Date().toISOString()
+      };
+      storageManager.saveProject(updated);
+      setProjects(storageManager.getProjects());
+      pushHistory(updated);
+      return updated;
+    });
+  };
 
+  const applyPageListUpdate = (nextPagesRaw: Project['pages']) => {
+    if (!activeProject || nextPagesRaw.length === 0) return;
+    const reindexed = nextPagesRaw.map((pg, idx) => ({ ...pg, pageIndex: idx }));
+    const totalSlots = reindexed.reduce((sum, pg) => sum + pg.placedPhotos.length, 0);
     const updated: Project = {
       ...activeProject,
-      photos: combinedPhotos,
+      pages: reindexed,
+      totalPhotosCount: totalSlots,
       updatedAt: new Date().toISOString()
     };
-
     setActiveProject(updated);
+    setCurrentPageIndex(prevIdx => Math.min(prevIdx, reindexed.length - 1));
+    setSelectedSlotId(null);
     storageManager.saveProject(updated);
     setProjects(storageManager.getProjects());
     pushHistory(updated);
+  };
+
+  // Delete a specific sheet/page when extra sheets exist
+  const handleDeletePage = (pageIdx: number) => {
+    if (!activeProject || activeProject.pages.length <= 1) return;
+    const targetPage = activeProject.pages[pageIdx];
+    const hasPhotos = targetPage?.placedPhotos.some(
+      s => !!s.photoId || (s.subPhotos && s.subPhotos.some(pid => !!pid))
+    );
+    if (hasPhotos && !window.confirm(`Tờ ${pageIdx + 1} đang có ảnh đã xếp. Bạn có chắc muốn xóa tờ này không?`)) {
+      return;
+    }
+    const nextPages = activeProject.pages.filter((_, i) => i !== pageIdx);
+    applyPageListUpdate(nextPages);
+  };
+
+  // Delete all completely empty sheets (keeping at least 1 sheet)
+  const handleDeleteEmptyPages = () => {
+    if (!activeProject || activeProject.pages.length <= 1) return;
+    const nonEmpty = activeProject.pages.filter(pg =>
+      pg.placedPhotos.some(s => !!s.photoId || (s.subPhotos && s.subPhotos.some(pid => !!pid)))
+    );
+    const nextPages = nonEmpty.length > 0 ? nonEmpty : [activeProject.pages[0]];
+    if (nextPages.length < activeProject.pages.length) {
+      applyPageListUpdate(nextPages);
+    }
   };
 
   // Remove photo from active project & clean up memory
@@ -1368,6 +1411,8 @@ export function App() {
                 onUpdatePhotoCrop={(photoId, cropSettings, commit) => handleSavePhotoCrop(photoId, cropSettings, false, commit)}
                 onAdjustFilterInSlot={handleAdjustFilterInSlot}
                 onRemovePhotoFromSlot={handleRemovePhotoFromSlot}
+                onDeletePage={handleDeletePage}
+                onDeleteEmptyPages={handleDeleteEmptyPages}
                 scale={canvasScale}
                 onChangeScale={setCanvasScale}
                 showAllPagesView={showAllPagesView}

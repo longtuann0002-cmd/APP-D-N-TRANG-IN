@@ -34,46 +34,43 @@ import { savePhotoBlob, getPhotoBlob } from '../storage/indexedDbStorage';
 export async function processUploadedFile(file: File): Promise<PhotoItem> {
   const photoId = 'photo-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
   const url = URL.createObjectURL(file);
-  const exifRotation = await getExifRotationDegrees(file);
 
-  // Save blob in IndexedDB
-  await savePhotoBlob(photoId, file);
+  // Persist blob in IndexedDB asynchronously without blocking UI display
+  savePhotoBlob(photoId, file).catch((err) => {
+    console.warn('Could not save photo blob to IndexedDB:', err);
+  });
 
-  return new Promise((resolve, reject) => {
+  // Read EXIF orientation and image dimensions in parallel
+  const exifPromise = getExifRotationDegrees(file);
+  const imgPromise = new Promise<{ naturalWidth: number; naturalHeight: number }>((resolve, reject) => {
     const img = new Image();
-    img.onload = () => {
-      let width = img.naturalWidth;
-      let height = img.naturalHeight;
-
-      // If EXIF orientation is 90 or 270, swap effective dimensions
-      if (exifRotation === 90 || exifRotation === 270) {
-        const temp = width;
-        width = height;
-        height = temp;
-      }
-
-      const aspect = width / height;
-
-      resolve({
-        id: photoId,
-        file,
-        url,
-        originalName: file.name,
-        widthPx: width,
-        heightPx: height,
-        aspect,
-        rotation: exifRotation,
-        sizeBytes: file.size,
-        status: 'ready'
-      });
-    };
-
-    img.onerror = () => {
-      reject(new Error(`Không thể đọc file ảnh: ${file.name}`));
-    };
-
+    img.onload = () => resolve({ naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight });
+    img.onerror = () => reject(new Error(`Không thể đọc file ảnh: ${file.name}`));
     img.src = url;
   });
+
+  const [exifRotation, dims] = await Promise.all([exifPromise, imgPromise]);
+  let width = dims.naturalWidth;
+  let height = dims.naturalHeight;
+
+  if (exifRotation === 90 || exifRotation === 270) {
+    const temp = width;
+    width = height;
+    height = temp;
+  }
+
+  return {
+    id: photoId,
+    file,
+    url,
+    originalName: file.name,
+    widthPx: width,
+    heightPx: height,
+    aspect: width / height,
+    rotation: exifRotation,
+    sizeBytes: file.size,
+    status: 'ready'
+  };
 }
 
 /**
