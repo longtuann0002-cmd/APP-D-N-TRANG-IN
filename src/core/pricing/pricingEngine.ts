@@ -1,4 +1,4 @@
-import { LaminationType, PaperFinishType, PriceTier } from '../../types';
+import { LaminationType, PaperFinishType, PriceTier, Project, TemplateItem } from '../../types';
 
 export interface SizePricingRule {
   id: string;
@@ -316,4 +316,48 @@ export function calculateOrderPrice(params: {
     tierSummary,
     rule
   };
+}
+
+/**
+ * Single source of truth for calculating the total order price of a Project.
+ */
+export function getProjectTotalAmount(project: Project, templates: TemplateItem[] = []): number {
+  const paperFinish = project.paperFinish || project.layoutConfig.paperFinish || 'glossy';
+  const lamination = project.lamination || project.layoutConfig.lamination || 'none';
+
+  if (project.layoutConfig.mode === 'multi' && project.layoutConfig.multiSizes && project.layoutConfig.multiSizes.length > 0) {
+    return project.layoutConfig.multiSizes.reduce((sum, m) => {
+      const res = calculateOrderPrice({
+        widthMm: m.widthMm,
+        heightMm: m.heightMm,
+        quantity: m.count || 1,
+        paperFinish,
+        lamination,
+        nameOrId: m.sizeId || m.name
+      });
+      return sum + res.totalPrice;
+    }, 0);
+  }
+
+  const totalSlots = project.pages.reduce((acc, pg) => acc + pg.placedPhotos.length, 0);
+  const slotsCount = totalSlots > 0 ? totalSlots : (project.totalPhotosCount || project.photos.length);
+  if (slotsCount === 0) return 0;
+
+  const matchingTpl = templates.find(t =>
+    t.id === project.layoutConfig.photoPresetId?.replace('tpl-', '') ||
+    t.name === project.layoutConfig.photoPresetId
+  );
+
+  return calculateOrderPrice({
+    widthMm: project.layoutConfig.customWidthMm,
+    heightMm: project.layoutConfig.customHeightMm,
+    quantity: slotsCount,
+    paperFinish,
+    lamination,
+    nameOrId: project.layoutConfig.photoPresetId,
+    subSlotLayout: project.layoutConfig.subSlotLayout,
+    customOverridePrice: project.layoutConfig.customPrice || matchingTpl?.customPrice,
+    customLaminationPrice: matchingTpl?.laminationPrice,
+    priceTiers: matchingTpl?.priceTiers
+  }).totalPrice;
 }

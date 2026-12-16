@@ -1,5 +1,7 @@
-﻿import React, { useState } from 'react';
+﻿import React, { useMemo, useState } from 'react';
 import { Project, OrderStatus } from '../../types';
+import { getProjectTotalAmount } from '../../core/pricing/pricingEngine';
+import { storageManager } from '../../core/storage/storageManager';
 import { 
   Plus, 
   Copy, 
@@ -15,7 +17,8 @@ import {
   FileCheck,
   Calendar,
   User,
-  ExternalLink
+  ExternalLink,
+  Wallet
 } from 'lucide-react';
 
 interface OrdersDashboardProps {
@@ -27,6 +30,7 @@ interface OrdersDashboardProps {
   onDuplicateProject: (id: string) => void;
   onDeleteProject: (id: string) => void;
   onChangeProjectStatus: (id: string, status: OrderStatus) => void;
+  onUpdateProjectPayment?: (id: string, paidAmount: number) => void;
 }
 
 export const OrdersDashboard: React.FC<OrdersDashboardProps> = ({
@@ -37,8 +41,10 @@ export const OrdersDashboard: React.FC<OrdersDashboardProps> = ({
   onOpenProject,
   onDuplicateProject,
   onDeleteProject,
-  onChangeProjectStatus
+  onChangeProjectStatus,
+  onUpdateProjectPayment
 }) => {
+  const allTemplates = useMemo(() => storageManager.getTemplates(), [projects]);
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
 
   const filtered = projects.filter(p => {
@@ -317,6 +323,64 @@ export const OrdersDashboard: React.FC<OrdersDashboardProps> = ({
                         </span>
                       </div>
                     </div>
+
+                    {/* Order Price & Payment Status Row */}
+                    {(() => {
+                      const orderTotal = getProjectTotalAmount(proj, allTemplates);
+                      const paid = Math.min(orderTotal, Math.max(0, proj.paidAmount || 0));
+                      const debt = Math.max(0, orderTotal - paid);
+                      const isPaidFull = orderTotal > 0 && debt === 0;
+                      return (
+                        <div
+                          className="flex items-center justify-between gap-2 px-2.5 py-1.5 mb-2.5 rounded-xl bg-stone-50/80 border border-stone-200/70 text-[11px]"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Wallet className={`w-3.5 h-3.5 shrink-0 ${isPaidFull ? 'text-emerald-600' : 'text-stone-500'}`} />
+                            <span className="font-extrabold text-stone-900">{orderTotal.toLocaleString('vi-VN')}đ</span>
+                            {orderTotal > 0 && (
+                              isPaidFull ? (
+                                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-1.5 py-0.2 rounded-full">
+                                  Đã thu đủ
+                                </span>
+                              ) : paid > 0 ? (
+                                <span className="text-[10px] font-bold text-orange-700 bg-orange-100/80 px-1.5 py-0.2 rounded-full">
+                                  Nợ {debt.toLocaleString('vi-VN')}đ
+                                </span>
+                              ) : (
+                                <span className="text-[10px] font-semibold text-stone-500 bg-stone-200/70 px-1.5 py-0.2 rounded-full">
+                                  Chưa thu
+                                </span>
+                              )
+                            )}
+                          </div>
+
+                          {onUpdateProjectPayment && orderTotal > 0 && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              {!isPaidFull ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateProjectPayment(proj.id, orderTotal)}
+                                  className="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] transition active:scale-95"
+                                  title="Đánh dấu đã thu đủ tiền đơn này"
+                                >
+                                  Thu đủ
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateProjectPayment(proj.id, 0)}
+                                  className="px-2 py-0.5 rounded-lg bg-stone-200/70 hover:bg-stone-300 text-stone-600 font-semibold text-[10px] transition"
+                                  title="Hoàn tác về chưa thu"
+                                >
+                                  Hoàn tác
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {/* Visual 4-Step Status Progress Bar */}
                     <div className="space-y-1 mb-3 pt-1">

@@ -1,5 +1,7 @@
-﻿import React, { useState } from 'react';
-import { Customer } from '../../types';
+﻿import React, { useMemo, useState } from 'react';
+import { Customer, Project } from '../../types';
+import { getProjectTotalAmount } from '../../core/pricing/pricingEngine';
+import { storageManager } from '../../core/storage/storageManager';
 import { 
   Users, 
   Search, 
@@ -12,27 +14,58 @@ import {
   CreditCard,
   FileText,
   Clock,
-  ArrowLeft
+  ArrowLeft,
+  ArrowRight
 } from 'lucide-react';
 
 interface CustomerCRMProps {
   customers: Customer[];
+  projects?: Project[];
   onSaveCustomer: (customer: Customer) => void;
   onDeleteCustomer: (id: string) => void;
   onCreateOrderForCustomer: (customer: Customer) => void;
+  onOpenProject?: (project: Project) => void;
+  onUpdateProjectPayment?: (id: string, paidAmount: number) => void;
 }
 
 export const CustomerCRM: React.FC<CustomerCRMProps> = ({
   customers,
+  projects = [],
   onSaveCustomer,
   onDeleteCustomer,
-  onCreateOrderForCustomer
+  onCreateOrderForCustomer,
+  onOpenProject,
+  onUpdateProjectPayment
 }) => {
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>(customers[0]?.id || '');
   const [showDetailOnMobile, setShowDetailOnMobile] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'regular' | 'debt'>('all');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+
+  const allTemplates = useMemo(() => storageManager.getTemplates(), [projects]);
+
+  // Compute live customer order & payment totals directly from Projects (Single Source of Truth)
+  const enrichedCustomers = useMemo(() => {
+    return customers.map(c => {
+      const custOrders = projects.filter(p => p.customerId === c.id);
+      const totalOrders = custOrders.length;
+      const totalAmount = custOrders.reduce((sum, p) => sum + getProjectTotalAmount(p, allTemplates), 0);
+      const paidAmount = custOrders.reduce((sum, p) => {
+        const ordTotal = getProjectTotalAmount(p, allTemplates);
+        return sum + Math.min(ordTotal, Math.max(0, p.paidAmount || 0));
+      }, 0);
+      const debtAmount = Math.max(0, totalAmount - paidAmount);
+      return {
+        ...c,
+        totalOrders,
+        totalAmount,
+        paidAmount,
+        debtAmount,
+        orders: custOrders
+      };
+    });
+  }, [customers, projects, allTemplates]);
 
   // New customer form state
   const [formData, setFormData] = useState({
@@ -42,9 +75,9 @@ export const CustomerCRM: React.FC<CustomerCRMProps> = ({
     notes: ''
   });
 
-  const selectedCustomer = customers.find(c => c.id === selectedCustomerId) || customers[0];
+  const selectedCustomer = enrichedCustomers.find(c => c.id === selectedCustomerId) || enrichedCustomers[0];
 
-  const filteredCustomers = customers.filter(c => {
+  const filteredCustomers = enrichedCustomers.filter(c => {
     const matchesSearch = c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.phone.includes(searchQuery);
     if (!matchesSearch) return false;
     if (filterType === 'debt') return c.debtAmount > 0;
@@ -279,8 +312,70 @@ export const CustomerCRM: React.FC<CustomerCRMProps> = ({
             </div>
           </div>
 
+          {/* Customer Order History */}
+          <div className="bg-white rounded-2xl p-4 md:p-5 border border-stone-200 shadow-xs mb-4 md:mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-bold text-stone-900 flex items-center gap-1.5">
+                <FileText className="w-4 h-4 text-orange-500" />
+                <span>Lịch sử đơn hàng ({selectedCustomer.orders.length} đơn)</span>
+              </h3>
+            </div>
+            {selectedCustomer.orders.length === 0 ? (
+              <p className="text-xs text-stone-400 bg-stone-50 p-3 rounded-xl border border-stone-100 text-center">
+                Khách hàng này chưa có đơn in nào. Bấm &ldquo;+ Tạo đơn cho khách này&rdquo; ở trên để tạo đơn mới.
+              </p>
+            ) : (
+              <div className="divide-y divide-stone-100">
+                {selectedCustomer.orders.map(ord => {
+                  const ordTotal = getProjectTotalAmount(ord, allTemplates);
+                  const ordPaid = Math.min(ordTotal, Math.max(0, ord.paidAmount || 0));
+                  const ordDebt = Math.max(0, ordTotal - ordPaid);
+                  return (
+                    <div key={ord.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-bold text-stone-900 block truncate">{ord.name}</span>
+                        <span className="text-[11px] text-stone-400">
+                          {new Date(ord.updatedAt || ord.createdAt).toLocaleDateString('vi-VN')} • {ord.pages.length} tờ • {ord.photos.length} ảnh
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          <span className="font-bold text-stone-900 block">{ordTotal.toLocaleString('vi-VN')}đ</span>
+                          {ordDebt > 0 ? (
+                            <span className="text-[10px] font-bold text-red-600">Nợ {ordDebt.toLocaleString('vi-VN')}đ</span>
+                          ) : (
+                            <span className="text-[10px] font-bold text-emerald-600">Đã thu đủ</span>
+                          )}
+                        </div>
+                        {onUpdateProjectPayment && ordDebt > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => onUpdateProjectPayment(ord.id, ordTotal)}
+                            className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] transition"
+                          >
+                            Thu đủ
+                          </button>
+                        )}
+                        {onOpenProject && (
+                          <button
+                            type="button"
+                            onClick={() => onOpenProject(ord)}
+                            className="px-2 py-1 rounded-lg bg-stone-100 hover:bg-stone-900 hover:text-white text-stone-700 font-semibold text-[10px] flex items-center gap-0.5 transition"
+                          >
+                            <span>Mở</span>
+                            <ArrowRight className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Notes Card */}
-          <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs flex-1">
+          <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-xs">
             <h3 className="text-sm font-bold text-stone-900 mb-2">Ghi chú sở thích của khách</h3>
             <p className="text-xs text-stone-600 bg-stone-50 p-3 rounded-xl border border-stone-200 leading-relaxed">
               {selectedCustomer.notes || 'Chưa có ghi chú đặc biệt cho khách hàng này.'}

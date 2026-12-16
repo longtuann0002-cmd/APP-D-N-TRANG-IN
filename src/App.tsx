@@ -638,6 +638,20 @@ export function App() {
     }
   };
 
+  // Update payment amount (paidAmount) on an order
+  const handleUpdateProjectPayment = (id: string, paidAmount: number) => {
+    const list = storageManager.getProjects();
+    const target = list.find(p => p.id === id);
+    if (target) {
+      target.paidAmount = Math.max(0, paidAmount);
+      storageManager.saveProject(target);
+      setProjects(storageManager.getProjects());
+      if (activeProject?.id === id) {
+        setActiveProject({ ...activeProject, paidAmount: target.paidAmount });
+      }
+    }
+  };
+
   // Add photos to active project photo library WITHOUT auto-placing them into frames
   const handleAddPhotos = (newPhotos: PhotoItem[]) => {
     const targetProjectId = activeProject?.id;
@@ -1300,6 +1314,7 @@ export function App() {
               onDuplicateProject={handleDuplicateProject}
               onDeleteProject={handleDeleteProject}
               onChangeProjectStatus={handleChangeProjectStatus}
+              onUpdateProjectPayment={handleUpdateProjectPayment}
             />
           </div>
         )}
@@ -1512,6 +1527,7 @@ export function App() {
         {activeTab === 'customers' && (
           <CustomerCRM
             customers={customers}
+            projects={projects}
             onSaveCustomer={(c) => {
               storageManager.saveCustomer(c);
               setCustomers(storageManager.getCustomers());
@@ -1524,6 +1540,8 @@ export function App() {
               setCustomerForNewOrder(cust);
               setIsNewOrderModalOpen(true);
             }}
+            onOpenProject={handleOpenProject}
+            onUpdateProjectPayment={handleUpdateProjectPayment}
           />
         )}
 

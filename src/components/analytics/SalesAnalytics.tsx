@@ -1,6 +1,6 @@
 ﻿import React, { useMemo, useState } from 'react';
 import { Project, Customer, OrderStatus } from '../../types';
-import { calculateOrderPrice } from '../../core/pricing/pricingEngine';
+import { getProjectTotalAmount } from '../../core/pricing/pricingEngine';
 import { storageManager } from '../../core/storage/storageManager';
 import { 
   BarChart3, 
@@ -12,48 +12,6 @@ import {
 interface SalesAnalyticsProps {
   projects: Project[];
   customers: Customer[];
-}
-
-function getProjectAmount(p: Project): number {
-  const paperFinish = p.paperFinish || p.layoutConfig.paperFinish || 'glossy';
-  const lamination = p.lamination || p.layoutConfig.lamination || 'none';
-
-  if (p.layoutConfig.mode === 'multi' && p.layoutConfig.multiSizes && p.layoutConfig.multiSizes.length > 0) {
-    return p.layoutConfig.multiSizes.reduce((sum, m) => {
-      const res = calculateOrderPrice({
-        widthMm: m.widthMm,
-        heightMm: m.heightMm,
-        quantity: m.count || 1,
-        paperFinish,
-        lamination,
-        nameOrId: m.sizeId || m.name
-      });
-      return sum + res.totalPrice;
-    }, 0);
-  }
-
-  const totalSlots = p.pages.reduce((acc, pg) => acc + pg.placedPhotos.length, 0);
-  const slotsCount = totalSlots > 0 ? totalSlots : (p.totalPhotosCount || p.photos.length);
-  if (slotsCount === 0) return 0;
-
-  const allTemplates = storageManager.getTemplates();
-  const matchingTpl = allTemplates.find(t =>
-    t.id === p.layoutConfig.photoPresetId?.replace('tpl-', '') ||
-    t.name === p.layoutConfig.photoPresetId
-  );
-
-  return calculateOrderPrice({
-    widthMm: p.layoutConfig.customWidthMm,
-    heightMm: p.layoutConfig.customHeightMm,
-    quantity: slotsCount,
-    paperFinish,
-    lamination,
-    nameOrId: p.layoutConfig.photoPresetId,
-    subSlotLayout: p.layoutConfig.subSlotLayout,
-    customOverridePrice: p.layoutConfig.customPrice || matchingTpl?.customPrice,
-    customLaminationPrice: matchingTpl?.laminationPrice,
-    priceTiers: matchingTpl?.priceTiers
-  }).totalPrice;
 }
 
 const STATUS_LABELS: Record<OrderStatus, { label: string; className: string }> = {
@@ -86,13 +44,15 @@ export const SalesAnalytics: React.FC<SalesAnalyticsProps> = ({
     });
   }, [projects, timeRange]);
 
+  const allTemplates = useMemo(() => storageManager.getTemplates(), []);
+  const getProjectAmount = (p: Project) => getProjectTotalAmount(p, allTemplates);
+
   const totalRevenue = filteredProjects.reduce((sum, p) => sum + getProjectAmount(p), 0);
-  const totalPaid = timeRange === 'all'
-    ? customers.reduce((sum, c) => sum + (c.paidAmount || 0), 0)
-    : Math.min(totalRevenue, customers.reduce((sum, c) => sum + (c.paidAmount || 0), 0));
-  const totalDebt = timeRange === 'all'
-    ? customers.reduce((sum, c) => sum + (c.debtAmount || 0), 0)
-    : Math.max(0, totalRevenue - totalPaid);
+  const totalPaid = filteredProjects.reduce((sum, p) => {
+    const orderTotal = getProjectAmount(p);
+    return sum + Math.min(orderTotal, Math.max(0, p.paidAmount || 0));
+  }, 0);
+  const totalDebt = Math.max(0, totalRevenue - totalPaid);
   const totalOrders = filteredProjects.length;
   const totalPhotos = filteredProjects.reduce((sum, p) => sum + (p.totalPhotosCount || p.photos.length || 0), 0);
 

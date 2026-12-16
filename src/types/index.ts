@@ -214,6 +214,7 @@ export interface Project {
   layoutConfig: LayoutConfig;
   pages: SheetLayout[];
   totalPhotosCount: number;
+  paidAmount?: number;
   notes?: string;
   paperFinish?: PaperFinishType;
   lamination?: LaminationType;
