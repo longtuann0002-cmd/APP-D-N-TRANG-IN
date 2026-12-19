@@ -703,26 +703,42 @@ export function App() {
     pushHistory(updated);
 
     // Background-upload lightweight WebP previews (~40KB) to Supabase Storage for cross-device viewing
+    // Upload in sequential batches of 2 and commit cloudUrl updates together so parallel saves never overwrite each other
     const targetProjectId = current.id;
     if (targetProjectId && isSupabaseConfigured() && currentUser?.isCloud) {
-      newPhotos.forEach(async (photo) => {
-        if (!photo.file) return;
-        const previewBlob = await createCloudPreviewBlob(photo.file);
-        if (!previewBlob) return;
-        const uploaded = await uploadPreviewToCloud(targetProjectId, photo.id, previewBlob);
-        if (!uploaded) return;
+      (async () => {
+        const uploadedMap = new Map<string, { cloudUrl: string; cloudPath: string }>();
+        const queue = [...newPhotos];
+        const concurrency = 2;
+
+        const worker = async () => {
+          while (queue.length > 0) {
+            const photo = queue.shift();
+            if (!photo?.file) continue;
+            const previewBlob = await createCloudPreviewBlob(photo.file);
+            if (!previewBlob) continue;
+            const uploaded = await uploadPreviewToCloud(targetProjectId, photo.id, previewBlob);
+            if (uploaded) {
+              uploadedMap.set(photo.id, uploaded);
+            }
+          }
+        };
+
+        await Promise.all(Array.from({ length: Math.min(concurrency, queue.length) }, () => worker()));
+        if (uploadedMap.size === 0) return;
 
         const latest = activeProjectRef.current;
         if (!latest || latest.id !== targetProjectId) return;
-        const updatedPhotos = latest.photos.map(p =>
-          p.id === photo.id ? { ...p, cloudUrl: uploaded.cloudUrl, cloudPath: uploaded.cloudPath } : p
-        );
-        const updatedProj = { ...latest, photos: updatedPhotos };
+        const updatedPhotos = latest.photos.map(p => {
+          const hit = uploadedMap.get(p.id);
+          return hit ? { ...p, cloudUrl: hit.cloudUrl, cloudPath: hit.cloudPath } : p;
+        });
+        const updatedProj = { ...latest, photos: updatedPhotos, updatedAt: new Date().toISOString() };
         activeProjectRef.current = updatedProj;
         setActiveProject(updatedProj);
         storageManager.saveProject(updatedProj);
         setProjects(storageManager.getProjects());
-      });
+      })();
     }
   };
 

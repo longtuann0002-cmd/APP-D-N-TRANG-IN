@@ -15,21 +15,55 @@ export interface RenderOptions {
   dragOverSlotId?: string | null;
 }
 
-// Cache loaded images
+// Cache loaded images and remember failed URLs to fall back immediately
 const imageCache = new Map<string, HTMLImageElement>();
+const failedImageUrls = new Set<string>();
+const pendingImageUrls = new Set<string>();
 
-export function getCachedImage(url: string, onLoaded?: () => void): HTMLImageElement | null {
-  if (imageCache.has(url)) {
-    return imageCache.get(url)!;
+export function getCachedImage(
+  url: string,
+  onLoaded?: () => void,
+  onError?: () => void
+): HTMLImageElement | null {
+  if (!url || failedImageUrls.has(url)) {
+    return null;
   }
+  const cached = imageCache.get(url);
+  if (cached) {
+    return cached;
+  }
+  if (pendingImageUrls.has(url)) {
+    return null;
+  }
+
+  pendingImageUrls.add(url);
   const img = new Image();
-  img.crossOrigin = 'anonymous';
+  if (/^https?:\/\//i.test(url)) {
+    img.crossOrigin = 'anonymous';
+  }
   img.onload = () => {
+    pendingImageUrls.delete(url);
     imageCache.set(url, img);
     if (onLoaded) onLoaded();
   };
+  img.onerror = () => {
+    pendingImageUrls.delete(url);
+    failedImageUrls.add(url);
+    if (onError) onError();
+    else if (onLoaded) onLoaded();
+  };
   img.src = url;
   return null;
+}
+
+export function getPhotoDisplayUrl(photo: PhotoItem): string {
+  const candidates = [photo.url, photo.cloudUrl, photo.thumbnailUrl].filter(
+    (u): u is string => !!u
+  );
+  for (const u of candidates) {
+    if (!failedImageUrls.has(u)) return u;
+  }
+  return photo.url || photo.cloudUrl || photo.thumbnailUrl || '';
 }
 
 export interface SubCellRect {
@@ -632,8 +666,9 @@ export function renderSheetToCanvas(
       const isCellHovered = hoveredSlotId === cell.subKey;
       const isCellDragOver = dragOverSlotId === cell.subKey || (dragOverSlotId === slot.slotId && cell.index === 0);
 
-      if (photo && photo.url) {
-        const img = getCachedImage(photo.url, onImageLoaded);
+      const displayUrl = photo ? getPhotoDisplayUrl(photo) : '';
+      if (photo && displayUrl) {
+        const img = getCachedImage(displayUrl, onImageLoaded);
         if (img && img.complete && img.naturalWidth > 0) {
           ctx.save();
           // Clip to cell
