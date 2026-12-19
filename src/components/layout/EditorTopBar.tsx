@@ -169,7 +169,7 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
 
   return (
     <header 
-      className="safe-area-top-header relative border-b border-stone-200 px-3 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar shrink-0 select-none z-30 pb-2 md:py-0 md:h-12"
+      className="safe-area-top-header relative border-b border-stone-200 px-3 flex items-center justify-between gap-2 overflow-x-auto sm:overflow-visible no-scrollbar shrink-0 select-none z-40 pb-2 md:py-0 md:h-12"
     >
       
       {/* Left: Back Arrow + Editable Order Name + Status Badge */}
@@ -352,7 +352,12 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
           </button>
 
           {isCustomerDropdownOpen && (
-            <div className="absolute right-0 top-full mt-1 w-56 bg-white border border-stone-200 rounded-xl shadow-xl p-1.5 text-xs z-30 animate-in fade-in duration-100">
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setIsCustomerDropdownOpen(false)}
+              />
+              <div className="absolute right-0 top-full mt-1 w-56 bg-white border border-stone-200 rounded-xl shadow-xl p-1.5 text-xs z-50 animate-in fade-in duration-100">
               <div className="flex items-center justify-between px-2 py-1 border-b border-stone-100 mb-1">
                 <span className="text-[10px] font-bold text-stone-400 uppercase tracking-wider">Khách hàng</span>
                 {customerName && onUnlinkCustomer && (
@@ -408,7 +413,8 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
                   <span>+ Thêm khách mới</span>
                 </button>
               </div>
-            </div>
+              </div>
+            </>
           )}
         </div>
 
