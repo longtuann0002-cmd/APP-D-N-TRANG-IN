@@ -1546,6 +1546,7 @@ export function App() {
                   }}
                   onQuickAutoLayout={handleQuickAutoLayout}
                   onFillPageWithPhoto={(photoId) => handleFillPageWithPhoto(photoId, currentPageIndex)}
+                  onBatchFilterAll={(filters) => handleSavePhotoFilter('', filters, true)}
                 />
               </div>
 
@@ -1744,6 +1745,7 @@ export function App() {
                 }}
                 onQuickAutoLayout={() => { handleQuickAutoLayout(); setIsMobilePhotosOpen(false); }}
                 onFillPageWithPhoto={(photoId) => { handleFillPageWithPhoto(photoId, currentPageIndex); setIsMobilePhotosOpen(false); }}
+                onBatchFilterAll={(filters) => handleSavePhotoFilter('', filters, true)}
               />
             </div>
             {/* Safe area spacer */}

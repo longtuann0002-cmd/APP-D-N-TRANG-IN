@@ -1,5 +1,5 @@
 import React, { useRef, useState, useMemo } from 'react';
-import { PhotoItem } from '../../types';
+import { PhotoItem, PhotoFilterSettings } from '../../types';
 import { Plus, RotateCw, Trash2, Upload, Sparkles, Crop, Sliders, ChevronDown, Zap, AlertTriangle, Copy } from 'lucide-react';
 import { processUploadedFile } from '../../core/image/imageProcessor';
 
@@ -19,6 +19,7 @@ interface PhotoLibrarySidebarProps {
   slotDimensionsMm?: { width: number; height: number };
   onQuickAutoLayout?: () => void;
   onFillPageWithPhoto?: (photoId: string) => void;
+  onBatchFilterAll?: (filters: PhotoFilterSettings) => void;
 }
 
 export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
@@ -36,7 +37,8 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
   assignedSlotsCountMap,
   slotDimensionsMm = { width: 54, height: 86 },
   onQuickAutoLayout,
-  onFillPageWithPhoto
+  onFillPageWithPhoto,
+  onBatchFilterAll
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -191,21 +193,49 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
           </div>
         )}
 
-        {/* Row 2: status text left + "Dán nhanh" right */}
-        <div className="flex items-center justify-between">
+        {/* Row 2: status text left + quick actions right */}
+        <div className="flex items-center justify-between gap-1.5 flex-wrap">
           <p className="text-[11px] text-stone-500 font-medium">
             Đã nạp {photos.length} ảnh • Cần {totalSlotsNeeded || 0} ô
           </p>
-          {onQuickAutoLayout && photos.length > 0 && (
-            <button
-              type="button"
-              onClick={onQuickAutoLayout}
-              className="flex items-center gap-1 px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-lg transition active:scale-95"
-              title="Tự động dàn toàn bộ ảnh vào các ô trống trên tờ in"
-            >
-              <Zap className="w-3 h-3" />
-              <span>Dàn nhanh</span>
-            </button>
+          {photos.length > 0 && (
+            <div className="flex items-center gap-1">
+              {onBatchFilterAll && (() => {
+                const allL8050 = photos.every(p => p.filters?.preset === 'l8050');
+                return (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (allL8050) {
+                        onBatchFilterAll({ brightness: 0, contrast: 0, saturation: 0, preset: 'none' });
+                      } else {
+                        onBatchFilterAll({ brightness: 10, contrast: -4, saturation: -6, preset: 'l8050' });
+                      }
+                    }}
+                    className={`flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg transition active:scale-95 border ${
+                      allL8050
+                        ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
+                        : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
+                    }`}
+                    title={allL8050 ? 'Đang bật chuẩn màu L8050 cho cả đơn (bấm để hoàn về gốc)' : 'Áp dụng nhanh chuẩn màu Epson L8050 (+10 sáng, -4 tương phản, -6 đậm) cho tất cả ảnh'}
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>{allL8050 ? 'Đã bật L8050' : 'Màu L8050'}</span>
+                  </button>
+                );
+              })()}
+              {onQuickAutoLayout && (
+                <button
+                  type="button"
+                  onClick={onQuickAutoLayout}
+                  className="flex items-center gap-1 px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-lg transition active:scale-95"
+                  title="Tự động dàn toàn bộ ảnh vào các ô trống trên tờ in"
+                >
+                  <Zap className="w-3 h-3" />
+                  <span>Dàn nhanh</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
 
