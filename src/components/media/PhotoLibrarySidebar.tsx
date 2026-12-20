@@ -411,8 +411,21 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
               <p className="text-xs font-bold text-stone-900 truncate" title={selectedPhoto.originalName}>
                 {selectedPhoto.originalName}
               </p>
-              <p className="text-[10px] text-stone-500 mt-0.5">
-                {selectedPhoto.widthPx}x{selectedPhoto.heightPx} px • {calculatedDpi}dpi ở khổ này
+              <p className="text-[10px] text-stone-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <span>{selectedPhoto.widthPx}x{selectedPhoto.heightPx} px • {calculatedDpi}dpi ở khổ này</span>
+                {selectedPhoto.file || selectedPhoto.url?.startsWith('blob:') ? (
+                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                    File gốc
+                  </span>
+                ) : selectedPhoto.cloudUrl ? (
+                  <span className="px-1.5 py-0.2 rounded bg-sky-50 text-sky-700 border border-sky-200 font-semibold" title="Đang dùng bản đồng bộ Cloud (tối đa 2000px)">
+                    Bản Cloud
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 border border-amber-200 font-semibold" title="Đang dùng ảnh thu nhỏ dự phòng (mờ khi in)">
+                    Ảnh thu nhỏ
+                  </span>
+                )}
               </p>
             </div>
 

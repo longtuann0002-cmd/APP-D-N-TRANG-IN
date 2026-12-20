@@ -127,10 +127,10 @@ export async function restoreProjectPhotos(photos: PhotoItem[]): Promise<PhotoIt
 }
 
 /**
- * Generates a lightweight WebP/JPEG preview Blob (~30-50KB) for Supabase Storage sync
- * without altering the full-resolution original file stored locally for printing.
+ * Generates a print-ready lightweight WebP/JPEG copy (~200-350KB, max 2000px) for Supabase Storage sync
+ * without altering the full-resolution original file stored locally in IndexedDB for printing.
  */
-export async function createCloudPreviewBlob(file: File, maxDim: number = 900): Promise<Blob | null> {
+export async function createCloudPreviewBlob(file: File, maxDim: number = 2000): Promise<Blob | null> {
   return new Promise((resolve) => {
     const objectUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -164,11 +164,11 @@ export async function createCloudPreviewBlob(file: File, maxDim: number = 900): 
             if (webpBlob) {
               resolve(webpBlob);
             } else {
-              canvas.toBlob((jpgBlob) => resolve(jpgBlob), 'image/jpeg', 0.8);
+              canvas.toBlob((jpgBlob) => resolve(jpgBlob), 'image/jpeg', 0.85);
             }
           },
           'image/webp',
-          0.8
+          0.85
         );
       } catch {
         URL.revokeObjectURL(objectUrl);
