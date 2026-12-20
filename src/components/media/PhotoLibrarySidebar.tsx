@@ -1,7 +1,7 @@
 import React, { useRef, useState, useMemo } from 'react';
 import { PhotoItem, PhotoFilterSettings } from '../../types';
 import { Plus, RotateCw, Trash2, Upload, Sparkles, Crop, Sliders, ChevronDown, Zap, AlertTriangle, Copy } from 'lucide-react';
-import { processUploadedFile } from '../../core/image/imageProcessor';
+import { processUploadedFile, analyzePhotoForL8050 } from '../../core/image/imageProcessor';
 
 interface PhotoLibrarySidebarProps {
   photos: PhotoItem[];
@@ -20,6 +20,7 @@ interface PhotoLibrarySidebarProps {
   onQuickAutoLayout?: () => void;
   onFillPageWithPhoto?: (photoId: string) => void;
   onBatchFilterAll?: (filters: PhotoFilterSettings) => void;
+  onApplyPerPhotoFilters?: (filtersById: Record<string, PhotoFilterSettings>) => void;
 }
 
 export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
@@ -38,10 +39,12 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
   slotDimensionsMm = { width: 54, height: 86 },
   onQuickAutoLayout,
   onFillPageWithPhoto,
-  onBatchFilterAll
+  onBatchFilterAll,
+  onApplyPerPhotoFilters
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
+  const [isAnalyzingL8050, setIsAnalyzingL8050] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [filterTab, setFilterTab] = useState<'all' | 'duplicate' | 'unused'>('all');
@@ -205,22 +208,39 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                 return (
                   <button
                     type="button"
-                    onClick={() => {
+                    disabled={isAnalyzingL8050}
+                    onClick={async () => {
                       if (allL8050) {
                         onBatchFilterAll({ brightness: 0, contrast: 0, saturation: 0, preset: 'none' });
+                        return;
+                      }
+                      if (onApplyPerPhotoFilters) {
+                        setIsAnalyzingL8050(true);
+                        try {
+                          const entries = await Promise.all(
+                            photos.map(async (p) => [p.id, await analyzePhotoForL8050(p)] as const)
+                          );
+                          const filtersById: Record<string, PhotoFilterSettings> = {};
+                          for (const [id, f] of entries) {
+                            filtersById[id] = f;
+                          }
+                          onApplyPerPhotoFilters(filtersById);
+                        } finally {
+                          setIsAnalyzingL8050(false);
+                        }
                       } else {
                         onBatchFilterAll({ brightness: 10, contrast: -4, saturation: -6, preset: 'l8050' });
                       }
                     }}
-                    className={`flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold rounded-lg transition active:scale-95 border whitespace-nowrap ${
+                    className={`flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold rounded-lg transition active:scale-95 border whitespace-nowrap disabled:opacity-60 ${
                       allL8050
                         ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
                         : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
                     }`}
-                    title={allL8050 ? 'Đang bật chuẩn màu L8050 cho cả đơn (bấm để hoàn về gốc)' : 'Áp dụng nhanh chuẩn màu Epson L8050 (+10 sáng, -4 tương phản, -6 đậm) cho tất cả ảnh'}
+                    title={allL8050 ? 'Đang bật tự động cân sáng L8050 cho từng ảnh (bấm để hoàn về gốc)' : 'Tự động đo độ sáng từng ảnh & tối ưu màu in Epson L8050 (ảnh tối tăng sáng nhiều, ảnh sáng giữ nguyên)'}
                   >
                     <Sparkles className="w-3 h-3 shrink-0" />
-                    <span>{allL8050 ? 'Đã bật L8050' : 'Màu L8050'}</span>
+                    <span>{isAnalyzingL8050 ? 'Đang đo...' : allL8050 ? 'Đã bật L8050' : 'Màu L8050'}</span>
                   </button>
                 );
               })()}

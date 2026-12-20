@@ -1,5 +1,5 @@
 import exifr from 'exifr';
-import { PhotoItem } from '../../types';
+import { PhotoItem, PhotoFilterSettings } from '../../types';
 
 /**
  * Reads EXIF orientation and returns rotation in degrees
@@ -180,6 +180,121 @@ export async function createCloudPreviewBlob(file: File, maxDim: number = 2000):
       resolve(null);
     };
     img.src = objectUrl;
+  });
+}
+
+/**
+ * Analyzes an image on a tiny 64x64 canvas to calculate smart per-photo
+ * brightness / contrast / saturation compensation for Epson L8050 printers.
+ * Dark photos receive a stronger boost; bright/high-highlight photos receive minimal or zero boost.
+ */
+export async function analyzePhotoForL8050(photo: PhotoItem): Promise<PhotoFilterSettings> {
+  const fallback: PhotoFilterSettings = { brightness: 10, contrast: -4, saturation: -6, preset: 'l8050' };
+  const candidateUrl = photo.url || photo.cloudUrl || photo.thumbnailUrl;
+  if (!candidateUrl) return fallback;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    if (/^https?:\/\//i.test(candidateUrl)) {
+      img.crossOrigin = 'anonymous';
+    }
+
+    const timeout = setTimeout(() => resolve(fallback), 1800);
+
+    img.onload = () => {
+      clearTimeout(timeout);
+      try {
+        const size = 64;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        if (!ctx) {
+          resolve(fallback);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, size, size);
+        const { data } = ctx.getImageData(0, 0, size, size);
+        const totalPixels = size * size;
+
+        let lumaSum = 0;
+        let highlightCount = 0;
+        let satSum = 0;
+
+        for (let i = 0; i < data.length; i += 4) {
+          const r = data[i];
+          const g = data[i + 1];
+          const b = data[i + 2];
+          const luma = 0.299 * r + 0.587 * g + 0.114 * b;
+          lumaSum += luma;
+          if (luma > 235) highlightCount++;
+
+          const max = Math.max(r, g, b);
+          const min = Math.min(r, g, b);
+          if (max > 0) {
+            satSum += ((max - min) / max) * 100;
+          }
+        }
+
+        const meanLuma = lumaSum / totalPixels;
+        const highlightRatio = highlightCount / totalPixels;
+        const meanSat = satSum / totalPixels;
+
+        let brightness = 0;
+        let contrast = -2;
+        let saturation = -5;
+
+        if (meanLuma > 190 || highlightRatio > 0.15) {
+          brightness = 0;
+          contrast = 2;
+          saturation = -4;
+        } else if (meanLuma >= 155) {
+          brightness = Math.round(1 + ((190 - meanLuma) / 35) * 3); // +1 to +4
+          contrast = 0;
+          saturation = -6;
+        } else if (meanLuma >= 120) {
+          brightness = Math.round(5 + ((155 - meanLuma) / 35) * 4); // +5 to +9
+          contrast = -2;
+          saturation = -6;
+        } else if (meanLuma >= 85) {
+          brightness = Math.round(10 + ((120 - meanLuma) / 35) * 5); // +10 to +15
+          contrast = -4;
+          saturation = -5;
+        } else {
+          brightness = Math.round(16 + Math.min(1, (85 - meanLuma) / 60) * 6); // +16 to +22
+          contrast = -6;
+          saturation = -3;
+        }
+
+        // Guard highlights if moderately bright (>8% near-white pixels)
+        if (highlightRatio > 0.08 && brightness > 6) {
+          brightness = Math.max(2, Math.round(brightness * 0.5));
+        }
+
+        // Ease oversaturated photos slightly more for L8050 dye ink
+        if (meanSat > 55) {
+          saturation -= 4;
+        } else if (meanSat > 42) {
+          saturation -= 2;
+        }
+
+        resolve({
+          brightness,
+          contrast,
+          saturation,
+          preset: 'l8050'
+        });
+      } catch {
+        resolve(fallback);
+      }
+    };
+
+    img.onerror = () => {
+      clearTimeout(timeout);
+      resolve(fallback);
+    };
+
+    img.src = candidateUrl;
   });
 }
 

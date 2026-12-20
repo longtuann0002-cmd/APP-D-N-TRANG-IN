@@ -1022,6 +1022,20 @@ export function App() {
     storageManager.saveProject(updatedProject);
   };
 
+  // Apply smart per-photo filter adjustments (e.g. Auto L8050 brightness/contrast/saturation)
+  const handleApplyPerPhotoFilters = (filtersById: Record<string, PhotoFilterSettings>) => {
+    if (!activeProject) return;
+    const updatedPhotos = activeProject.photos.map(p =>
+      filtersById[p.id] ? { ...p, filters: filtersById[p.id] } : p
+    );
+    const updatedProject = {
+      ...activeProject,
+      photos: updatedPhotos
+    };
+    setActiveProject(updatedProject);
+    storageManager.saveProject(updatedProject);
+  };
+
   // Change copies count for photo
   const handleChangeCopiesCount = (photoId: string, count: number) => {
     if (!activeProject) return;
@@ -1547,6 +1561,7 @@ export function App() {
                   onQuickAutoLayout={handleQuickAutoLayout}
                   onFillPageWithPhoto={(photoId) => handleFillPageWithPhoto(photoId, currentPageIndex)}
                   onBatchFilterAll={(filters) => handleSavePhotoFilter('', filters, true)}
+                  onApplyPerPhotoFilters={handleApplyPerPhotoFilters}
                 />
               </div>
 
@@ -1746,6 +1761,7 @@ export function App() {
                 onQuickAutoLayout={() => { handleQuickAutoLayout(); setIsMobilePhotosOpen(false); }}
                 onFillPageWithPhoto={(photoId) => { handleFillPageWithPhoto(photoId, currentPageIndex); setIsMobilePhotosOpen(false); }}
                 onBatchFilterAll={(filters) => handleSavePhotoFilter('', filters, true)}
+                onApplyPerPhotoFilters={handleApplyPerPhotoFilters}
               />
             </div>
             {/* Safe area spacer */}
