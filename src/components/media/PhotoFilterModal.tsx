@@ -16,7 +16,7 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
   const [brightness, setBrightness] = useState<number>(photo.filters?.brightness || 0);
   const [contrast, setContrast] = useState<number>(photo.filters?.contrast || 0);
   const [saturation, setSaturation] = useState<number>(photo.filters?.saturation || 0);
-  const [preset, setPreset] = useState<"none" | "bw" | "vintage" | "warm" | "cool">(photo.filters?.preset || "none");
+  const [preset, setPreset] = useState<"none" | "bw" | "vintage" | "warm" | "cool" | "l8050">(photo.filters?.preset || "none");
   const [applyToAll, setApplyToAll] = useState(false);
 
   // Compute CSS filter string for live preview
@@ -29,12 +29,16 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
   else if (preset === "warm") filterStr += " sepia(30%) hue-rotate(-10deg)";
   else if (preset === "cool") filterStr += " hue-rotate(20deg) saturate(90%)";
 
-  const handleApplyPreset = (p: "none" | "bw" | "vintage" | "warm" | "cool") => {
+  const handleApplyPreset = (p: "none" | "bw" | "vintage" | "warm" | "cool" | "l8050") => {
     setPreset(p);
     if (p === "none") {
       setBrightness(0);
       setContrast(0);
       setSaturation(0);
+    } else if (p === "l8050") {
+      setBrightness(10);
+      setContrast(-4);
+      setSaturation(-6);
     } else if (p === "bw") {
       setContrast(10);
       setBrightness(5);
@@ -99,6 +103,7 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
               <div className="grid grid-cols-3 gap-1.5">
                 {[
                   { id: "none", label: "Gốc" },
+                  { id: "l8050", label: "Chuẩn L8050" },
                   { id: "bw", label: "Trắng đen" },
                   { id: "vintage", label: "Vintage" },
                   { id: "warm", label: "Ấm áp" },
@@ -108,7 +113,12 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
                     key={p.id}
                     type="button"
                     onClick={() => handleApplyPreset(p.id as any)}
-                    className={"py-1.5 px-2 text-xs font-medium rounded-lg border transition " + (preset === p.id ? "bg-stone-900 text-white border-stone-900" : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50")}
+                    className={"py-1.5 px-2 text-xs font-medium rounded-lg border transition " + (
+                      preset === p.id
+                        ? (p.id === "l8050" ? "bg-sky-600 text-white border-sky-600 shadow-xs" : "bg-stone-900 text-white border-stone-900")
+                        : (p.id === "l8050" ? "bg-sky-50 text-sky-800 border-sky-200 hover:bg-sky-100 font-semibold" : "bg-white text-stone-700 border-stone-200 hover:bg-stone-50")
+                    )}
+                    title={p.id === "l8050" ? "Bù sáng +10%, giảm tương phản -4%, giảm đậm màu -6% cho máy in Epson L8050" : undefined}
                   >
                     {p.label}
                   </button>

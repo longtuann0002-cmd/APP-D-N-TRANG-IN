@@ -134,7 +134,7 @@ export interface PhotoFilterSettings {
   brightness?: number; // -100 to 100
   contrast?: number; // -100 to 100
   saturation?: number; // -100 to 100
-  preset?: 'none' | 'bw' | 'vintage' | 'warm' | 'cool';
+  preset?: 'none' | 'bw' | 'vintage' | 'warm' | 'cool' | 'l8050';
 }
 
 export interface PhotoItem {
