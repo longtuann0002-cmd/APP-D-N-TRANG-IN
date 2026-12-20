@@ -193,13 +193,13 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
           </div>
         )}
 
-        {/* Row 2: status text left + quick actions right */}
-        <div className="flex items-center justify-between gap-1.5 flex-wrap">
+        {/* Row 2: status text + balanced 2-column quick action bar */}
+        <div className="space-y-1.5">
           <p className="text-[11px] text-stone-500 font-medium">
             Đã nạp {photos.length} ảnh • Cần {totalSlotsNeeded || 0} ô
           </p>
-          {photos.length > 0 && (
-            <div className="flex items-center gap-1">
+          {photos.length > 0 && (onBatchFilterAll || onQuickAutoLayout) && (
+            <div className={`grid gap-1.5 ${onBatchFilterAll && onQuickAutoLayout ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {onBatchFilterAll && (() => {
                 const allL8050 = photos.every(p => p.filters?.preset === 'l8050');
                 return (
@@ -212,14 +212,14 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                         onBatchFilterAll({ brightness: 10, contrast: -4, saturation: -6, preset: 'l8050' });
                       }
                     }}
-                    className={`flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-lg transition active:scale-95 border ${
+                    className={`flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] font-bold rounded-lg transition active:scale-95 border whitespace-nowrap ${
                       allL8050
                         ? 'bg-sky-600 text-white border-sky-600 shadow-2xs'
                         : 'bg-sky-50 hover:bg-sky-100 text-sky-800 border-sky-200'
                     }`}
                     title={allL8050 ? 'Đang bật chuẩn màu L8050 cho cả đơn (bấm để hoàn về gốc)' : 'Áp dụng nhanh chuẩn màu Epson L8050 (+10 sáng, -4 tương phản, -6 đậm) cho tất cả ảnh'}
                   >
-                    <Sparkles className="w-3 h-3" />
+                    <Sparkles className="w-3 h-3 shrink-0" />
                     <span>{allL8050 ? 'Đã bật L8050' : 'Màu L8050'}</span>
                   </button>
                 );
@@ -228,10 +228,10 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                 <button
                   type="button"
                   onClick={onQuickAutoLayout}
-                  className="flex items-center gap-1 px-2 py-0.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-lg transition active:scale-95"
+                  className="flex items-center justify-center gap-1 px-2 py-1.5 bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold rounded-lg transition active:scale-95 whitespace-nowrap shadow-2xs"
                   title="Tự động dàn toàn bộ ảnh vào các ô trống trên tờ in"
                 >
-                  <Zap className="w-3 h-3" />
+                  <Zap className="w-3 h-3 shrink-0" />
                   <span>Dàn nhanh</span>
                 </button>
               )}

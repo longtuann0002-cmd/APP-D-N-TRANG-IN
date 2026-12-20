@@ -1329,7 +1329,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                   title="Căn giữa đều và lấp vừa khít khung (hỗ trợ cả khi xoay ảnh)"
                 >
                   <Maximize2 className="w-3 h-3 shrink-0 text-sky-400" />
-                  <span>Vừa khung</span>
+                  <span className="md:hidden">Vừa</span>
+                  <span className="hidden md:inline">Vừa khung</span>
                 </button>
               )}
 
@@ -1393,7 +1394,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                   title="Kéo & phóng to thu nhỏ ảnh trực tiếp trên khung"
                 >
                   <Crop className="w-3 h-3 shrink-0" />
-                  <span>Căn trong khung</span>
+                  <span className="md:hidden">Căn</span>
+                  <span className="hidden md:inline">Căn trong khung</span>
                 </button>
               ) : onAdjustCropInSlot ? (
                 <button
@@ -1402,7 +1404,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                   title="Căn chỉnh kích thước & vị trí ảnh trong khung"
                 >
                   <Crop className="w-3 h-3 shrink-0" />
-                  <span>Căn trong khung</span>
+                  <span className="md:hidden">Căn</span>
+                  <span className="hidden md:inline">Căn trong khung</span>
                 </button>
               ) : onToggleCropPhotoInSlot && (
                 <button
@@ -1422,7 +1425,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                   title="Chỉnh màu ảnh"
                 >
                   <Sparkles className="w-3 h-3 text-orange-400 shrink-0" />
-                  <span>Chỉnh màu</span>
+                  <span className="md:hidden">Màu</span>
+                  <span className="hidden md:inline">Chỉnh màu</span>
                 </button>
               )}
 
@@ -1434,19 +1438,8 @@ export const InteractiveCanvas = forwardRef<InteractiveCanvasHandle, Interactive
                   title="Nhân bản nhanh ảnh này lấp đầy toàn bộ các ô trên trang"
                 >
                   <Copy className="w-3 h-3 text-emerald-400 shrink-0" />
-                  <span>Full trang</span>
-                </button>
-              )}
-
-              {onClearPagePhotos && selectedSlot && (
-                <button
-                  type="button"
-                  onClick={() => onClearPagePhotos(selectedSlot.pageIdx)}
-                  className="flex items-center gap-1 px-2 py-1 bg-stone-800 hover:bg-amber-600 text-white rounded-lg transition text-[11px] whitespace-nowrap shrink-0"
-                  title="Gỡ toàn bộ ảnh đang xếp trên trang này (vẫn giữ ảnh trong Kho)"
-                >
-                  <Eraser className="w-3 h-3 text-amber-400 shrink-0" />
-                  <span>Gỡ cả trang</span>
+                  <span className="md:hidden">Full</span>
+                  <span className="hidden md:inline">Full trang</span>
                 </button>
               )}
 

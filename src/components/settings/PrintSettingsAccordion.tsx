@@ -654,25 +654,9 @@ export const PrintSettingsAccordion: React.FC<PrintSettingsAccordionProps> = ({
         </div>
       </div>
 
-      {/* Bottom Fixed Stats Box & "Dàn & Xuất" Button matching Screenshot */}
-      <div className="p-4 border-t border-stone-100 bg-white space-y-3">
-        {/* 3 Stats Cards in a row matching PicDesk */}
-        <div className="grid grid-cols-3 gap-2 text-center">
-          <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/80">
-            <span className="text-base font-bold text-stone-900 block leading-tight">{photosCount}</span>
-            <span className="text-[10px] text-stone-400">ảnh</span>
-          </div>
-          <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/80">
-            <span className="text-base font-bold text-stone-900 block leading-tight">{totalPages}</span>
-            <span className="text-[10px] text-stone-400">tờ {paperConfig.sizeId}</span>
-          </div>
-          <div className="bg-stone-50 p-2.5 rounded-xl border border-stone-200/80">
-            <span className="text-base font-bold text-stone-900 block leading-tight">{wastePercent}%</span>
-            <span className="text-[10px] text-stone-400">phí giấy</span>
-          </div>
-        </div>
-
-        {/* Large Main Button: Dàn & Xuất matching Screenshot */}
+      {/* Bottom Fixed "Dàn & Xuất" Button (metrics live cleanly at top) */}
+      <div className="p-3 border-t border-stone-100 bg-white">
+        {/* Large Main Button: Dàn & Xuất */}
         <button
           onClick={onOpenExportModal}
           className="w-full py-3 bg-stone-900 hover:bg-stone-800 text-white font-bold text-xs rounded-xl shadow-md transition active:scale-98 flex items-center justify-center gap-2 group"
