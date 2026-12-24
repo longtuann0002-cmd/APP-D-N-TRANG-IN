@@ -199,16 +199,22 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   // Preview page index
   const [previewPageIndex, setPreviewPageIndex] = useState(0);
 
-  // Build draft configurations
-  const paperConfig: PaperConfig = useMemo(() => ({
-    sizeId: paperSizeId,
-    customWidthMm: customPaperW,
-    customHeightMm: customPaperH,
-    orientation: 'portrait',
-    margins: { top: 5, bottom: 5, left: 5, right: 5 },
-    printerOffsetX: 0,
-    printerOffsetY: 0
-  }), [paperSizeId, customPaperW, customPaperH]);
+  // Build draft configurations (automatically applies saved printer calibration on this device)
+  const paperConfig: PaperConfig = useMemo(() => {
+    const calib = storageManager.getPrinterCalibration();
+    const minMargin = calib.unprintableMarginMm && calib.unprintableMarginMm > 0
+      ? Math.max(5, calib.unprintableMarginMm)
+      : 5;
+    return {
+      sizeId: paperSizeId,
+      customWidthMm: customPaperW,
+      customHeightMm: customPaperH,
+      orientation: 'portrait',
+      margins: { top: minMargin, bottom: minMargin, left: minMargin, right: minMargin },
+      printerOffsetX: calib.offsetX || 0,
+      printerOffsetY: calib.offsetY || 0
+    };
+  }, [paperSizeId, customPaperW, customPaperH, isOpen]);
 
   const isUsingCustomSize = isCustomSizeOpen || selectedPhotoPresetId === '__custom__';
 

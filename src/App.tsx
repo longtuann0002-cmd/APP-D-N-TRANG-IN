@@ -1859,7 +1859,50 @@ export function App() {
         calibration={printerCalibration}
         onSaveCalibration={(calib) => {
           storageManager.savePrinterCalibration(calib);
-          setPrinterCalibration(storageManager.getPrinterCalibration());
+          const saved = storageManager.getPrinterCalibration();
+          setPrinterCalibration(saved);
+          // Immediately re-apply offsets & unprintable margin to the currently open order
+          if (activeProject) {
+            const minMargin = saved.unprintableMarginMm && saved.unprintableMarginMm > 0
+              ? saved.unprintableMarginMm
+              : 0;
+            const nextMargins = minMargin > 0
+              ? {
+                  top: Math.max(activeProject.paperConfig.margins.top, minMargin),
+                  bottom: Math.max(activeProject.paperConfig.margins.bottom, minMargin),
+                  left: Math.max(activeProject.paperConfig.margins.left, minMargin),
+                  right: Math.max(activeProject.paperConfig.margins.right, minMargin)
+                }
+              : activeProject.paperConfig.margins;
+            const nextPaper: PaperConfig = {
+              ...activeProject.paperConfig,
+              margins: nextMargins,
+              printerOffsetX: saved.offsetX || 0,
+              printerOffsetY: saved.offsetY || 0
+            };
+            const existingSlotCount = activeProject.pages.reduce((sum, pg) => sum + pg.placedPhotos.length, 0);
+            const targetOverride = activeProject.layoutConfig.mode === 'single' && existingSlotCount > 0
+              ? existingSlotCount
+              : undefined;
+            const result = computeLayout(nextPaper, activeProject.layoutConfig, activeProject.photos, targetOverride);
+            const preservedPages = result.pages.map((newPage, pIdx) => ({
+              ...newPage,
+              placedPhotos: newPage.placedPhotos.map((slot, sIdx) => {
+                const oldSlot = activeProject.pages[pIdx]?.placedPhotos[sIdx];
+                return oldSlot?.photoId ? { ...slot, photoId: oldSlot.photoId, subPhotos: oldSlot.subPhotos } : slot;
+              })
+            }));
+            const updated: Project = {
+              ...activeProject,
+              paperConfig: nextPaper,
+              pages: preservedPages,
+              totalPhotosCount: result.totalSlots,
+              updatedAt: new Date().toISOString()
+            };
+            setActiveProject(updated);
+            storageManager.saveProject(updated);
+            setProjects(storageManager.getProjects());
+          }
         }}
       />
 
