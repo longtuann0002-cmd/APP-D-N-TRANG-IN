@@ -380,7 +380,182 @@ export const PricingManager: React.FC<PricingManagerProps> = ({
             </span>
           </div>
 
-          <div className="overflow-x-auto w-full">
+          {/* Mobile Card Layout (no horizontal scroll needed) */}
+          <div className="md:hidden divide-y divide-stone-100">
+            {filteredTemplates.length === 0 ? (
+              <div className="py-10 px-4 text-center text-stone-400 text-xs">
+                <AlertCircle className="w-6 h-6 mx-auto mb-2 text-stone-300" />
+                <span>Không tìm thấy mẫu nào phù hợp với từ khóa tìm kiếm.</span>
+              </div>
+            ) : (
+              filteredTemplates.map((tpl) => {
+                const wMm = tpl.photoSize?.widthMm || 60;
+                const hMm = tpl.photoSize?.heightMm || 90;
+                const hasTiers = tpl.priceTiers && tpl.priceTiers.length === 4;
+                const isExpanded = expandedTiers.has(tpl.id);
+
+                return (
+                  <div key={`mob-${tpl.id}`} className="p-3.5 space-y-2.5 bg-white">
+                    {/* Top row: Name + size + badge + edit/delete */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-stone-900 text-sm truncate">{tpl.name}</span>
+                          {getCategoryBadge(tpl)}
+                        </div>
+                        <p className="text-[11px] font-mono text-stone-500 mt-0.5">
+                          {wMm} × {hMm} mm
+                          {tpl.borderStyle === 'polaroid'
+                            ? ` • Polaroid chân ${tpl.polaroidBottomMm || 12}mm`
+                            : tpl.borderStyle === 'thin'
+                              ? ' • Viền mỏng'
+                              : tpl.borderStyle === 'none'
+                                ? ' • Tràn viền'
+                                : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditModal(tpl)}
+                          className="p-1.5 text-stone-500 hover:text-stone-900 bg-stone-50 border border-stone-200 rounded-lg"
+                          title="Chỉnh sửa mẫu"
+                        >
+                          <Edit2 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteTemplate(tpl.id, tpl.name)}
+                          className="p-1.5 text-stone-400 hover:text-rose-600 bg-stone-50 border border-stone-200 rounded-lg"
+                          title="Xóa mẫu"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Middle row: Base price & Lamination inputs side-by-side */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5">
+                        <label className="text-[10px] font-bold text-stone-500 block mb-0.5">
+                          Đơn giá in
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            step="100"
+                            min="0"
+                            value={tpl.customPrice || 0}
+                            onChange={(e) => handleUpdatePrice(tpl.id, 'customPrice', parseInt(e.target.value) || 0)}
+                            className="w-full bg-transparent font-mono font-black text-sm text-stone-900 outline-none"
+                          />
+                          <span className="text-[10px] text-stone-400 font-bold shrink-0">đ</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-stone-50 border border-stone-200 rounded-xl px-2.5 py-1.5">
+                        <label className="text-[10px] font-bold text-stone-500 block mb-0.5">
+                          Phụ phí cán màng
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <span className="text-[11px] font-bold text-amber-600">+</span>
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            step="100"
+                            min="0"
+                            value={tpl.laminationPrice !== undefined ? tpl.laminationPrice : 1000}
+                            onChange={(e) => handleUpdatePrice(tpl.id, 'laminationPrice', parseInt(e.target.value) || 0)}
+                            className="w-full bg-transparent font-mono font-black text-sm text-stone-900 outline-none"
+                          />
+                          <span className="text-[10px] text-stone-400 font-bold shrink-0">đ</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom row: Wholesale tier pricing toggle */}
+                    {hasTiers ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleExpandTiers(tpl.id)}
+                            className="flex-1 flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold"
+                          >
+                            <span>
+                              4 mốc sỉ: {(tpl.priceTiers![0]?.unitPrice || 0).toLocaleString('vi-VN')}đ → {(tpl.priceTiers![3]?.unitPrice || 0).toLocaleString('vi-VN')}đ
+                            </span>
+                            <span>{isExpanded ? '▲' : '▼'}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleTiers(tpl.id, false)}
+                            className="text-[10px] font-semibold text-rose-500 px-1.5 py-1"
+                          >
+                            Tắt sỉ
+                          </button>
+                        </div>
+
+                        {isExpanded && (
+                          <div className="grid grid-cols-2 gap-2 pt-0.5">
+                            {tpl.priceTiers!.map((tier, tierIdx) => {
+                              const defaultMins = [30, 100, 300, 1000];
+                              const minAllowed = tierIdx === 0 ? 2 : ((tpl.priceTiers![tierIdx - 1]?.minQty || defaultMins[tierIdx - 1]) + 1);
+                              const isLast = tierIdx === 3;
+                              return (
+                                <div
+                                  key={tierIdx}
+                                  className={`p-2 rounded-xl border ${
+                                    isLast ? 'bg-emerald-50/70 border-emerald-300' : 'bg-stone-50 border-stone-200'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-1 text-[10px] font-bold text-stone-500 mb-1">
+                                    <span>Từ</span>
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      min={minAllowed}
+                                      value={tier?.minQty || defaultMins[tierIdx]}
+                                      onChange={(e) => handleUpdateTemplateTierMinQty(tpl.id, tierIdx, parseInt(e.target.value, 10) || minAllowed)}
+                                      className="w-11 px-1 py-0.2 bg-white border border-stone-300 rounded text-center text-stone-900 font-bold"
+                                    />
+                                    <span>ảnh</span>
+                                  </div>
+                                  <div className="flex items-center">
+                                    <input
+                                      type="number"
+                                      inputMode="numeric"
+                                      step="100"
+                                      min="0"
+                                      value={tier?.unitPrice || 0}
+                                      onChange={(e) => handleUpdateTemplateTier(tpl.id, tierIdx, parseInt(e.target.value) || 0)}
+                                      className="w-full font-mono font-black text-xs text-stone-900 bg-transparent outline-none"
+                                    />
+                                    <span className="text-[10px] text-stone-400 font-bold">đ</span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleTiers(tpl.id, true)}
+                        className="text-[11px] font-semibold text-stone-500 hover:text-stone-900 flex items-center gap-1"
+                      >
+                        <span>+ Thêm bậc thang sỉ</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="hidden md:block overflow-x-auto w-full">
             <table className="w-full text-left text-xs min-w-[700px]">
             <thead className="bg-stone-50/90 border-b border-stone-100 text-stone-500 uppercase tracking-wider text-[10px]">
               <tr>
