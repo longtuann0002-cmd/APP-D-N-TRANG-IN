@@ -2,6 +2,7 @@ import fileSaver from 'file-saver';
 const saveAs = (fileSaver as any).saveAs || fileSaver;
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem } from '../../types';
 import { renderSheetToCanvas } from '../canvas/canvasRenderer';
+import { scalePageForBorderless } from './borderlessScale';
 
 export type ExportDpi = 150 | 300 | 600;
 
@@ -14,6 +15,7 @@ export interface ImageExportOptions {
   pageIndexToExport?: number; // if undefined, export all pages directly as JPG files
   baseFilename?: string;
   zipFilename?: string;
+  borderlessScaleFactor?: number;
   onProgress?: (percent: number, status: string) => void;
 }
 
@@ -39,12 +41,14 @@ function preloadImage(url: string): Promise<void> {
  * Renders a high-resolution canvas for a single page and returns it as a Blob
  */
 export async function renderPageToBlob(
-  page: SheetLayout,
+  rawPage: SheetLayout,
   paperConfig: PaperConfig,
-  layoutConfig: LayoutConfig,
+  rawLayoutConfig: LayoutConfig,
   photosMap: Map<string, PhotoItem>,
-  dpi: ExportDpi
+  dpi: ExportDpi,
+  borderlessScaleFactor: number = 1
 ): Promise<Blob> {
+  const { page, layoutConfig } = scalePageForBorderless(rawPage, rawLayoutConfig, borderlessScaleFactor);
   // Pre-load all photos on this page to guarantee they are drawn on canvas
   const photoUrls = page.placedPhotos
     .map(s => s.photoId ? photosMap.get(s.photoId)?.url : null)
@@ -92,6 +96,7 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
     pageIndexToExport,
     baseFilename,
     zipFilename,
+    borderlessScaleFactor = 1,
     onProgress
   } = options;
 
@@ -105,7 +110,8 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
       paperConfig,
       layoutConfig,
       photosMap,
-      dpi
+      dpi,
+      borderlessScaleFactor
     );
     if (onProgress) onProgress(90, 'Đang tải file ảnh về máy...');
     saveAs(blob, `${cleanBase}_trang_${pageIndexToExport + 1}_${dpi}dpi.jpg`);
@@ -126,7 +132,8 @@ export async function exportToJpg(options: ImageExportOptions): Promise<void> {
       paperConfig,
       layoutConfig,
       photosMap,
-      dpi
+      dpi,
+      borderlessScaleFactor
     );
 
     saveAs(blob, `${cleanBase}_to_${idx + 1}_${dpi}dpi.jpg`);

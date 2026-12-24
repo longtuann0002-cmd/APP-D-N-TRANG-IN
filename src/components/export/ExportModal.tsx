@@ -29,6 +29,28 @@ export const ExportModal: React.FC<ExportModalProps> = ({
   const [scope, setScope] = useState<'all' | 'current'>('all');
   const [dpi, setDpi] = useState<ExportDpi>(300);
   const [includeCutLines, setIncludeCutLines] = useState<boolean>(true);
+  const [borderlessCompEnabled, setBorderlessCompEnabled] = useState<boolean>(() => {
+    try { return localStorage.getItem('caos_borderless_comp_enabled') === 'true'; } catch { return false; }
+  });
+  const [borderlessExpansionPct, setBorderlessExpansionPct] = useState<number>(() => {
+    try {
+      const saved = parseFloat(localStorage.getItem('caos_borderless_expansion_pct') || '103');
+      return Number.isFinite(saved) && saved >= 100 && saved <= 115 ? saved : 103;
+    } catch { return 103; }
+  });
+
+  const updateBorderlessEnabled = (enabled: boolean) => {
+    setBorderlessCompEnabled(enabled);
+    try { localStorage.setItem('caos_borderless_comp_enabled', String(enabled)); } catch {}
+  };
+
+  const updateBorderlessExpansion = (pct: number) => {
+    const clamped = Math.max(100, Math.min(115, Math.round(pct * 10) / 10));
+    setBorderlessExpansionPct(clamped);
+    try { localStorage.setItem('caos_borderless_expansion_pct', String(clamped)); } catch {}
+  };
+
+  const borderlessScaleFactor = borderlessCompEnabled ? 100 / Math.max(100, borderlessExpansionPct) : 1;
 
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [progressPercent, setProgressPercent] = useState<number>(0);
@@ -58,6 +80,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           photosMap,
           pageIndexToExport: targetPageIndex,
           filename: `${safeName}_${scope === 'current' ? `trang_${currentPageIndex + 1}` : 'toan_bo'}.pdf`,
+          borderlessScaleFactor,
           onProgress: (pct, status) => {
             setProgressPercent(pct);
             setProgressStatus(status);
@@ -72,6 +95,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
           dpi,
           pageIndexToExport: targetPageIndex,
           baseFilename: safeName,
+          borderlessScaleFactor,
           onProgress: (pct, status) => {
             setProgressPercent(pct);
             setProgressStatus(status);
@@ -113,6 +137,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
         pageIndexToExport: targetPageIndex,
         filename: `${safeName}_${scope === 'current' ? `trang_${currentPageIndex + 1}` : 'toan_bo'}.pdf`,
         printDirectly: true,
+        borderlessScaleFactor,
         onProgress: (pct, status) => {
           setProgressPercent(pct);
           setProgressStatus(status);
@@ -278,6 +303,61 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               />
             </label>
           )}
+
+          {/* Borderless Expansion Compensation (keeps exact mm print size while cut lines reach edges) */}
+          <div className={`p-3 rounded-xl border space-y-2.5 transition ${borderlessCompEnabled ? 'bg-sky-50/70 border-sky-200' : 'bg-stone-50 border-stone-200'}`}>
+            <label className="flex items-start justify-between gap-3 cursor-pointer">
+              <div>
+                <span className="font-semibold text-stone-800 block">
+                  Bù tỷ lệ khi in không viền (Borderless)
+                </span>
+                <span className="text-[10px] text-stone-500 block mt-0.5">
+                  Giữ đúng kích thước thật mm khi máy in (VD: Epson L8050) tự phóng to — vạch cắt vẫn sát mép giấy.
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={borderlessCompEnabled}
+                onChange={(e) => updateBorderlessEnabled(e.target.checked)}
+                className="w-4 h-4 mt-0.5 rounded accent-sky-600 shrink-0"
+              />
+            </label>
+
+            {borderlessCompEnabled && (
+              <div className="pt-2 border-t border-sky-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center gap-1.5">
+                  <span className="text-stone-600 font-medium">Máy phóng:</span>
+                  {[102, 103, 104].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => updateBorderlessExpansion(pct)}
+                      className={`px-2 py-0.5 rounded-md font-bold border transition ${
+                        borderlessExpansionPct === pct
+                          ? 'bg-sky-600 text-white border-sky-600'
+                          : 'bg-white text-stone-700 border-stone-200 hover:bg-sky-50'
+                      }`}
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min={100}
+                    max={115}
+                    step={0.5}
+                    value={borderlessExpansionPct}
+                    onChange={(e) => updateBorderlessExpansion(parseFloat(e.target.value) || 100)}
+                    className="w-16 px-2 py-0.5 bg-white border border-sky-300 rounded-md font-bold text-stone-900 text-center"
+                    aria-label="Phần trăm máy in phóng to"
+                  />
+                </div>
+                <span className="font-bold text-sky-800">
+                  → Xuất {(borderlessScaleFactor * 100).toFixed(1)}%
+                </span>
+              </div>
+            )}
+          </div>
 
           {/* Progress bar during export */}
           {isExporting && (

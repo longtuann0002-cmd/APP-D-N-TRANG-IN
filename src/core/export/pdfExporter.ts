@@ -3,6 +3,7 @@ import fileSaver from 'file-saver';
 const saveAs = (fileSaver as any).saveAs || fileSaver;
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem } from '../../types';
 import { getSafeCutLineSegments } from '../canvas/canvasRenderer';
+import { scalePageForBorderless } from './borderlessScale';
 
 // 1 mm = 72 / 25.4 points ≈ 2.83464567 pt
 export const MM_TO_PT = 72 / 25.4;
@@ -33,6 +34,7 @@ export interface PdfExportOptions {
   pageIndexToExport?: number; // if undefined, export all pages
   filename?: string;
   printDirectly?: boolean;
+  borderlessScaleFactor?: number;
   onProgress?: (percent: number, status: string) => void;
 }
 
@@ -145,11 +147,12 @@ async function renderPhotoToJpeg(
 export async function exportToPdf(options: PdfExportOptions): Promise<void> {
   const {
     pages,
-    layoutConfig,
+    layoutConfig: rawLayoutConfig,
     photosMap,
     pageIndexToExport,
     filename = 'photodesk_in_an.pdf',
     printDirectly = false,
+    borderlessScaleFactor = 1,
     onProgress
   } = options;
 
@@ -164,7 +167,11 @@ export async function exportToPdf(options: PdfExportOptions): Promise<void> {
   const total = pagesToProcess.length;
 
   for (let idx = 0; idx < total; idx++) {
-    const pageLayout = pagesToProcess[idx];
+    const { page: pageLayout, layoutConfig } = scalePageForBorderless(
+      pagesToProcess[idx],
+      rawLayoutConfig,
+      borderlessScaleFactor
+    );
     if (onProgress) {
       const pct = Math.round(10 + (idx / total) * 80);
       onProgress(pct, `Đang xử lý trang ${idx + 1}/${total}...`);
