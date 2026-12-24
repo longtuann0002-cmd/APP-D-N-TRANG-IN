@@ -597,20 +597,20 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
         {/* Modal Body: 2 Columns on desktop, Tabbed on mobile */}
         <div className="flex-1 flex overflow-hidden px-4 md:px-7 py-3 gap-6 min-h-0 flex-col md:flex-row">
           
-          {/* Left Column: 4 Steps */}
-          <div className={`${mobileTab === 'form' ? 'block' : 'hidden'} md:block w-full md:w-1/2 overflow-y-auto overscroll-contain space-y-5 pr-0 md:pr-3`}>
+          {/* Left Column: 4 Steps (Steps 1 & 2 kept compact to maximize frame picker space) */}
+          <div className={`${mobileTab === 'form' ? 'block' : 'hidden'} md:block w-full md:w-1/2 overflow-y-auto overscroll-contain space-y-3 pr-0 md:pr-3`}>
             
             {/* Step 1: Khổ giấy */}
             <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[11px] font-bold flex items-center justify-center">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                   1
                 </span>
-                <span className="text-xs font-bold text-stone-900">Khổ giấy</span>
+                <span className="text-[11px] font-bold text-stone-900">Khổ giấy</span>
               </div>
 
-              {/* Single Pill Container matching screenshot */}
-              <div className="border border-stone-200 rounded-full p-1 inline-flex items-center gap-1 w-full justify-between">
+              {/* Single Compact Pill Container */}
+              <div className="border border-stone-200 rounded-full p-0.5 inline-flex items-center gap-0.5 w-full justify-between">
                 {(['A4', 'A5', '10x15'] as PaperSizeId[]).map((pId) => {
                   const isSelected = paperSizeId === pId && !isOtherPaperOpen;
                   return (
@@ -618,7 +618,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       key={pId}
                       type="button"
                       onClick={() => handleSelectPaperSize(pId)}
-                      className={`flex-1 py-1.5 text-xs font-bold rounded-full transition text-center ${
+                      className={`flex-1 py-1 text-[11px] font-bold rounded-full transition text-center ${
                         isSelected
                           ? 'bg-stone-900 text-white shadow-xs'
                           : 'text-stone-700 hover:text-stone-900'
@@ -632,7 +632,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsOtherPaperOpen(!isOtherPaperOpen)}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-full transition text-center ${
+                  className={`flex-1 py-1 text-[11px] font-bold rounded-full transition text-center ${
                     isOtherPaperOpen || !['A4', 'A5', '10x15'].includes(paperSizeId)
                       ? 'bg-stone-900 text-white shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
@@ -661,19 +661,19 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
 
             {/* Step 2: Kiểu dàn và số ảnh */}
             <div>
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[11px] font-bold flex items-center justify-center">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
                   2
                 </span>
-                <span className="text-xs font-bold text-stone-900">Kiểu dàn và số ảnh</span>
+                <span className="text-[11px] font-bold text-stone-900">Kiểu dàn và số ảnh</span>
               </div>
 
               {/* Pill Container switch */}
-              <div className="border border-stone-200 rounded-full p-1 inline-flex items-center gap-1 w-full mb-3">
+              <div className="border border-stone-200 rounded-full p-0.5 inline-flex items-center gap-0.5 w-full mb-2">
                 <button
                   type="button"
                   onClick={() => setLayoutMode('single')}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-full transition text-center ${
+                  className={`flex-1 py-1 text-[11px] font-bold rounded-full transition text-center ${
                     layoutMode === 'single'
                       ? 'bg-stone-900 text-white shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
@@ -684,7 +684,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setLayoutMode('multi')}
-                  className={`flex-1 py-1.5 text-xs font-bold rounded-full transition text-center ${
+                  className={`flex-1 py-1 text-[11px] font-bold rounded-full transition text-center ${
                     layoutMode === 'multi'
                       ? 'bg-stone-900 text-white shadow-xs'
                       : 'text-stone-700 hover:text-stone-900'
@@ -695,38 +695,36 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
               </div>
 
               {layoutMode === 'single' ? (
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-stone-800">Số ảnh cần in</span>
-                    
-                    {/* Stepper with circular minus and plus */}
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => setPhotoCount(Math.max(1, photoCount - 1))}
-                        className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center font-bold transition active:scale-90"
-                      >
-                        <Minus className="w-3.5 h-3.5" />
-                      </button>
-                      <QuantityInput
-                        value={photoCount}
-                        onChange={setPhotoCount}
-                        className="w-14 text-sm font-bold text-stone-900"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setPhotoCount(photoCount + 1)}
-                        className="w-7 h-7 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center font-bold transition active:scale-90"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-semibold text-stone-800 block leading-tight">Số ảnh cần in</span>
+                    <p className="text-[10px] text-stone-400 truncate">
+                      {slotsPerPage} ô/tờ {paperSizeId} • {currentPresetName}
+                    </p>
                   </div>
-
-                  {/* Subtitle matching screenshot */}
-                  <p className="text-[11px] text-stone-400">
-                    Mỗi tờ {paperSizeId} xếp được {slotsPerPage} ô khổ {currentPresetName}. Thêm ảnh sau cũng được.
-                  </p>
+                  
+                  {/* Stepper with circular minus and plus */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setPhotoCount(Math.max(1, photoCount - 1))}
+                      className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center font-bold transition active:scale-90"
+                    >
+                      <Minus className="w-3 h-3" />
+                    </button>
+                    <QuantityInput
+                      value={photoCount}
+                      onChange={setPhotoCount}
+                      className="w-12 text-xs font-bold text-stone-900 py-0.5"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setPhotoCount(photoCount + 1)}
+                      className="w-6 h-6 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-800 flex items-center justify-center font-bold transition active:scale-90"
+                    >
+                      <Plus className="w-3 h-3" />
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -792,21 +790,18 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                 </div>
               )}
 
-              {/* Tự động xoay ảnh để tiết kiệm giấy (Áp dụng cả Một khổ và Nhiều khổ) */}
-              <div className="flex items-center justify-between p-2.5 bg-stone-50 rounded-xl border border-stone-200 mt-2.5">
-                <div className="pr-2">
-                  <span className="text-xs font-semibold text-stone-700 block">Tự động xoay ảnh để tối ưu phủ đầy trang</span>
-                  <p className="text-[11px] text-stone-500">Bật để dàn xen kẽ dọc/ngang tiết kiệm giấy tối đa (Photobooth, Polaroid...)</p>
-                </div>
-                <label className="relative inline-flex items-center cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={allowRotation}
-                    onChange={(e) => setAllowRotation(e.target.checked)}
-                    className="w-4 h-4 text-stone-900 rounded focus:ring-stone-500 cursor-pointer"
-                  />
-                </label>
-              </div>
+              {/* Tự động xoay ảnh để tiết kiệm giấy (Compact 1-line row) */}
+              <label className="flex items-center justify-between px-2.5 py-1.5 bg-stone-50 rounded-xl border border-stone-200 mt-1.5 cursor-pointer select-none">
+                <span className="text-[11px] font-semibold text-stone-700 truncate pr-2">
+                  Tự động xoay ảnh tối ưu phủ đầy trang
+                </span>
+                <input
+                  type="checkbox"
+                  checked={allowRotation}
+                  onChange={(e) => setAllowRotation(e.target.checked)}
+                  className="w-3.5 h-3.5 text-stone-900 rounded focus:ring-stone-500 cursor-pointer shrink-0"
+                />
+              </label>
             </div>
 
             {/* Step 3: Mẫu khung & Khổ in của tiệm */}
