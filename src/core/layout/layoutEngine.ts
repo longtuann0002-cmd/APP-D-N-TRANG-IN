@@ -205,8 +205,18 @@ export function computeLayout(
 
       const clusterW = maxX > minX ? maxX - minX : 0;
       const clusterH = maxY > minY ? maxY - minY : 0;
-      const shiftX = clusterW > 0 && clusterW < printableW ? Math.round(((printableW - clusterW) / 2 - (minX - printableX)) * 10) / 10 : 0;
-      const shiftY = clusterH > 0 && clusterH < printableH ? Math.round(((printableH - clusterH) / 2 - (minY - printableY)) * 10) / 10 : 0;
+      const calX = printerOffsetX || 0;
+      const calY = printerOffsetY || 0;
+      const shiftX = clusterW > 0
+        ? (clusterW <= printableW
+            ? Math.round(((printableW - clusterW) / 2 - (minX - printableX)) * 10) / 10
+            : Math.round(((paperW - clusterW) / 2 + calX - minX) * 10) / 10)
+        : 0;
+      const shiftY = clusterH > 0
+        ? (clusterH <= printableH
+            ? Math.round(((printableH - clusterH) / 2 - (minY - printableY)) * 10) / 10
+            : Math.round(((paperH - clusterH) / 2 + calY - minY) * 10) / 10)
+        : 0;
 
       const placedPhotos: PlacedPhoto[] = itemsOnPage.map((item, slotIdx) => {
         const subCount = getSubCountFromLayout(item.subSlotLayout);

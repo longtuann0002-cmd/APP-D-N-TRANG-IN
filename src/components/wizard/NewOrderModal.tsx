@@ -63,6 +63,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   const [allowRotation, setAllowRotation] = useState<boolean>(true);
   const [mobileTab, setMobileTab] = useState<'form' | 'preview'>('form');
   const [templateSearch, setTemplateSearch] = useState('');
+  const [isAddSizePickerOpen, setIsAddSizePickerOpen] = useState(false);
 
   // Chất liệu giấy & Cán màng
   const [paperFinish, setPaperFinish] = useState<PaperFinishType>('glossy');
@@ -485,27 +486,28 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
     alert(`Đã lưu khổ "${name}" vào danh sách khổ riêng!`);
   };
 
-  const handleAddMultiSize = () => {
+  const handleAddMultiSize = (tpl?: TemplateItem) => {
     const newId = String(Date.now());
-    const firstTpl = availableTemplates[0];
+    const chosenTpl = tpl || availableTemplates[0];
     setMultiSizes([
       ...multiSizes,
-      firstTpl
+      chosenTpl
         ? { 
             id: newId, 
-            sizeId: `tpl-${firstTpl.id}`, 
-            name: firstTpl.name, 
-            widthMm: firstTpl.photoSize.widthMm, 
-            heightMm: firstTpl.photoSize.heightMm, 
+            sizeId: `tpl-${chosenTpl.id}`, 
+            name: chosenTpl.name, 
+            widthMm: chosenTpl.photoSize.widthMm, 
+            heightMm: chosenTpl.photoSize.heightMm, 
             count: 2,
-            borderStyle: firstTpl.borderStyle,
-            borderWidthMm: firstTpl.borderWidthMm,
-            borderTopMm: firstTpl.borderTopMm,
-            polaroidBottomMm: firstTpl.polaroidBottomMm,
-            borderPattern: firstTpl.borderPattern
+            borderStyle: chosenTpl.borderStyle,
+            borderWidthMm: chosenTpl.borderWidthMm,
+            borderTopMm: chosenTpl.borderTopMm,
+            polaroidBottomMm: chosenTpl.polaroidBottomMm,
+            borderPattern: chosenTpl.borderPattern
           }
         : { id: newId, sizeId: '10x15', name: '10x15', widthMm: 100, heightMm: 150, count: 2, borderStyle: 'none' }
     ]);
+    setIsAddSizePickerOpen(false);
   };
 
   const handleUpdateMultiSize = (id: string, updates: Partial<MultiSizeDemand>) => {
@@ -779,14 +781,39 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     </div>
                   ))}
 
-                  <button
-                    type="button"
-                    onClick={handleAddMultiSize}
-                    className="flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 py-1"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Thêm khổ ảnh</span>
-                  </button>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsAddSizePickerOpen(prev => !prev)}
+                      className="flex items-center gap-1 text-xs font-bold text-brand-600 hover:text-brand-700 py-1"
+                    >
+                      <Plus className={`w-3.5 h-3.5 transition-transform ${isAddSizePickerOpen ? 'rotate-45' : ''}`} />
+                      <span>{isAddSizePickerOpen ? 'Đóng chọn khổ' : 'Thêm khổ ảnh'}</span>
+                    </button>
+
+                    {isAddSizePickerOpen && (
+                      <div className="mt-1 p-2 bg-white border border-stone-200 rounded-xl shadow-lg grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto z-20">
+                        {availableTemplates.map((tpl) => {
+                          const dimStr = `${tpl.photoSize.widthMm}×${tpl.photoSize.heightMm}`;
+                          return (
+                            <button
+                              key={`pick-${tpl.id}`}
+                              type="button"
+                              onClick={() => handleAddMultiSize(tpl)}
+                              className="text-left px-2 py-1.5 rounded-lg border border-stone-200 hover:border-stone-900 hover:bg-stone-50 transition"
+                            >
+                              <span className="text-[11px] font-bold text-stone-900 block truncate">
+                                {tpl.name}
+                              </span>
+                              <span className="text-[10px] font-mono text-stone-500 block">
+                                {dimStr} mm
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                 </div>
               )}
 
