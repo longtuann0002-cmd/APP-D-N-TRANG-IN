@@ -282,3 +282,16 @@ export interface TemplateItem {
   laminationPrice?: number;
   priceTiers?: PriceTier[];
 }
+
+export type CashbookEntryType = 'income' | 'expense';
+
+export interface CashbookEntry {
+  id: string;
+  type: CashbookEntryType;
+  category: string;
+  amount: number;
+  date: string; // YYYY-MM-DD
+  note?: string;
+  createdAt: string;
+  updatedAt?: string;
+}

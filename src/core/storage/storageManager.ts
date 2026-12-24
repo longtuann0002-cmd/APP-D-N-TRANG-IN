@@ -1,4 +1,4 @@
-import { Project, Customer, PriceSetting, PrinterCalibration, TemplateItem } from '../../types';
+import { Project, Customer, PriceSetting, PrinterCalibration, TemplateItem, CashbookEntry } from '../../types';
 import { DEFAULT_PRICE_SETTINGS, TEMPLATES_DATA } from '../constants';
 import { STUDIO_PRICING_RULES, SizePricingRule } from '../pricing/pricingEngine';
 import { supabase, isSupabaseConfigured } from './supabaseClient';
@@ -11,6 +11,7 @@ const LAMINATION_PRICES_KEY = 'photodesk_lamination_prices_v1';
 const PRINTER_KEY = 'photodesk_printer_calib_v1';
 const TEMPLATES_KEY = 'photodesk_templates_v1';
 const DELETED_TEMPLATES_KEY = 'photodesk_deleted_templates_v1';
+const CASHBOOK_KEY = 'photodesk_cashbook_v1';
 
 // Initial sample data if completely empty
 const SAMPLE_CUSTOMERS: Customer[] = [
@@ -328,6 +329,40 @@ export const storageManager = {
     } catch {}
   },
 
+  // --- CASHBOOK (Thu - Chi) ---
+  getCashbookEntries(): CashbookEntry[] {
+    try {
+      const data = localStorage.getItem(CASHBOOK_KEY);
+      if (!data) return [];
+      const parsed = JSON.parse(data);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveCashbookEntry(entry: CashbookEntry): void {
+    const list = this.getCashbookEntries();
+    const idx = list.findIndex(e => e.id === entry.id);
+    const updated: CashbookEntry = {
+      ...entry,
+      updatedAt: new Date().toISOString()
+    };
+    if (idx >= 0) {
+      list[idx] = updated;
+    } else {
+      list.unshift(updated);
+    }
+    localStorage.setItem(CASHBOOK_KEY, JSON.stringify(list));
+    this._syncKeyToCloud('cashbook', list);
+  },
+
+  deleteCashbookEntry(id: string): void {
+    const list = this.getCashbookEntries().filter(e => e.id !== id);
+    localStorage.setItem(CASHBOOK_KEY, JSON.stringify(list));
+    this._syncKeyToCloud('cashbook', list);
+  },
+
   // --- CLOUD SYNC (Supabase app_state table) ---
 
   /** Internal helper: push one key to app_state table */
@@ -430,6 +465,11 @@ export const storageManager = {
                 localStorage.setItem('caos_studio_shop_info', JSON.stringify(row.data_value));
               }
               break;
+            case 'cashbook':
+              if (Array.isArray(row.data_value)) {
+                localStorage.setItem(CASHBOOK_KEY, JSON.stringify(row.data_value));
+              }
+              break;
           }
         }
       }
@@ -476,6 +516,9 @@ export const storageManager = {
       if (!existing.has('shop_info') && localStorage.getItem('caos_studio_shop_info')) {
         rows.push({ user_id: user.id, data_key: 'shop_info', data_value: this.getShopInfo(), updated_at: now });
       }
+      if (!existing.has('cashbook') && this.getCashbookEntries().length > 0) {
+        rows.push({ user_id: user.id, data_key: 'cashbook', data_value: this.getCashbookEntries(), updated_at: now });
+      }
 
       if (rows.length > 0) {
         const { error } = await supabase.from('app_state').upsert(rows, { onConflict: 'user_id,data_key' });
@@ -507,7 +550,8 @@ export const storageManager = {
         { user_id: user.id, data_key: 'prices', data_value: this.getPriceSettings(), updated_at: now },
         { user_id: user.id, data_key: 'tiered_prices', data_value: this.getTieredPricingRules(), updated_at: now },
         { user_id: user.id, data_key: 'lamination_prices', data_value: this.getLaminationPricingSettings(), updated_at: now },
-        { user_id: user.id, data_key: 'shop_info', data_value: this.getShopInfo(), updated_at: now }
+        { user_id: user.id, data_key: 'shop_info', data_value: this.getShopInfo(), updated_at: now },
+        { user_id: user.id, data_key: 'cashbook', data_value: this.getCashbookEntries(), updated_at: now }
       ];
 
       const { error } = await supabase.from('app_state').upsert(rows, { onConflict: 'user_id,data_key' });
