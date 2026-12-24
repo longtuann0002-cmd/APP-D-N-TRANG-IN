@@ -300,7 +300,31 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
     );
   }, [paperConfig, layoutConfig, photoCount, layoutMode]);
 
-  const currentPage = layoutResult.pages[previewPageIndex] || layoutResult.pages[0];
+  const safePreviewPageIndex = Math.max(0, Math.min(previewPageIndex, Math.max(0, layoutResult.totalPages - 1)));
+  const currentPage = layoutResult.pages[safePreviewPageIndex] || layoutResult.pages[0];
+
+  const activeSlotsOnCurrentPage = useMemo(() => {
+    if (!currentPage) return 0;
+    if (layoutMode === 'multi') return currentPage.placedPhotos.length;
+    const before = safePreviewPageIndex * slotsPerPage;
+    return Math.max(0, Math.min(currentPage.placedPhotos.length, photoCount - before));
+  }, [currentPage, layoutMode, safePreviewPageIndex, slotsPerPage, photoCount]);
+
+  const currentPagePhotoPercent = useMemo(() => {
+    if (!currentPage) return 0;
+    if (layoutMode === 'multi') return currentPage.photoPercent;
+    const totalArea = Math.max(1, currentPage.paperWidth * currentPage.paperHeight);
+    const activeArea = currentPage.placedPhotos
+      .slice(0, activeSlotsOnCurrentPage)
+      .reduce((sum, s) => sum + s.width * s.height, 0);
+    return Math.min(100, Math.round((activeArea / totalArea) * 100));
+  }, [currentPage, layoutMode, activeSlotsOnCurrentPage]);
+
+  useEffect(() => {
+    if (previewPageIndex !== safePreviewPageIndex) {
+      setPreviewPageIndex(safePreviewPageIndex);
+    }
+  }, [previewPageIndex, safePreviewPageIndex]);
 
   // Selected photo preset details
   const currentPhotoPreset = PHOTO_SIZE_PRESETS.find(p => p.id === selectedPhotoPresetId);
@@ -1458,18 +1482,18 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
               <span className="text-xs font-bold text-stone-800">Xem trước</span>
               <div className="flex items-center gap-1.5 text-xs text-stone-600 font-semibold">
                 <button
-                  disabled={previewPageIndex === 0}
-                  onClick={() => setPreviewPageIndex(Math.max(0, previewPageIndex - 1))}
+                  disabled={safePreviewPageIndex === 0}
+                  onClick={() => setPreviewPageIndex(Math.max(0, safePreviewPageIndex - 1))}
                   className="disabled:opacity-30 hover:text-stone-900"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
                 <span className="text-[11px] font-bold">
-                  Tờ {previewPageIndex + 1}/{layoutResult.totalPages}
+                  Tờ {safePreviewPageIndex + 1}/{layoutResult.totalPages}
                 </span>
                 <button
-                  disabled={previewPageIndex >= layoutResult.totalPages - 1}
-                  onClick={() => setPreviewPageIndex(Math.min(layoutResult.totalPages - 1, previewPageIndex + 1))}
+                  disabled={safePreviewPageIndex >= layoutResult.totalPages - 1}
+                  onClick={() => setPreviewPageIndex(Math.min(layoutResult.totalPages - 1, safePreviewPageIndex + 1))}
                   className="disabled:opacity-30 hover:text-stone-900"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
@@ -1488,8 +1512,9 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                   : { w: customPaperW, h: customPaperH };
                 const aspect = paperPreset.w / paperPreset.h;
 
-                const paperW = previewPage?.paperWidth || paperPreset.w;
-                const paperH = previewPage?.paperHeight || paperPreset.h;
+                const displayPage = currentPage || previewPage;
+                const paperW = displayPage?.paperWidth || paperPreset.w;
+                const paperH = displayPage?.paperHeight || paperPreset.h;
 
                 // Generous sizing to fill the right column nicely
                 const maxW = 380, maxH = 500;
@@ -1503,11 +1528,28 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       className="bg-white rounded-xs shadow-md border border-stone-200/80 relative shrink-0 transition-all overflow-hidden"
                       style={{ width: `${pW}px`, height: `${pH}px` }}
                     >
-                      {previewPage && previewPage.placedPhotos.map((slot) => {
+                      {displayPage && displayPage.placedPhotos.map((slot, slotIdx) => {
+                        const isExtraEmptySlot = layoutMode === 'single' && slotIdx >= activeSlotsOnCurrentPage;
                         const slotX = slot.x * scale;
                         const slotY = slot.y * scale;
                         const slotW = slot.width * scale;
                         const slotH = slot.height * scale;
+                        if (isExtraEmptySlot) {
+                          return (
+                            <div
+                              key={slot.slotId}
+                              className="absolute border border-dashed border-stone-300/80 bg-stone-50/40 flex items-center justify-center"
+                              style={{
+                                left: `${slotX}px`,
+                                top: `${slotY}px`,
+                                width: `${slotW}px`,
+                                height: `${slotH}px`,
+                              }}
+                            >
+                              <span className="text-[9px] font-medium text-stone-400">Trống</span>
+                            </div>
+                          );
+                        }
                         const resolveLabel = (lbl: string): string => {
                           if (lbl.startsWith('tpl-')) {
                             const tplId = lbl.replace('tpl-', '');
@@ -1630,9 +1672,11 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     {/* Sub-label */}
                     <div className="mt-2 text-center shrink-0">
                       <span className="text-xs text-stone-700 font-bold">
-                        {selectedPhotoPresetId === '__custom__'
-                          ? `Tờ 1: ${photosPerSheet} ô, dùng ${usedPercent}% giấy`
-                          : `Tờ 1: ${slotsPerPage} ô, dùng ${previewPage?.photoPercent ?? 0}% giấy`
+                        {layoutMode === 'multi'
+                          ? `Tờ ${safePreviewPageIndex + 1}: ${activeSlotsOnCurrentPage} ô, dùng ${currentPagePhotoPercent}% giấy`
+                          : activeSlotsOnCurrentPage < slotsPerPage
+                            ? `Tờ ${safePreviewPageIndex + 1}: ${activeSlotsOnCurrentPage} ảnh (còn ${slotsPerPage - activeSlotsOnCurrentPage} ô trống), dùng ${currentPagePhotoPercent}% giấy`
+                            : `Tờ ${safePreviewPageIndex + 1}: ${activeSlotsOnCurrentPage} ảnh, dùng ${currentPagePhotoPercent}% giấy`
                         }
                       </span>
                     </div>
