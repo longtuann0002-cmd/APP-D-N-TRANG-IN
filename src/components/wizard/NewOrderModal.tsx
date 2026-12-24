@@ -65,8 +65,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
   const [templateSearch, setTemplateSearch] = useState('');
   const [isAddSizePickerOpen, setIsAddSizePickerOpen] = useState(false);
 
-  // Chất liệu giấy & Cán màng
-  const [paperFinish, setPaperFinish] = useState<PaperFinishType>('glossy');
+  // Chất liệu giấy & Cán màng (mặc định: Giấy lụa, không cán)
+  const [paperFinish, setPaperFinish] = useState<PaperFinishType>('silk');
   const [lamination, setLamination] = useState<LaminationType>('none');
   const [multiSizes, setMultiSizes] = useState<MultiSizeDemand[]>(() => {
     const tpls = storageManager.getTemplates();
@@ -606,7 +606,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
             {/* Step 1: Khổ giấy */}
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shrink-0">
                   1
                 </span>
                 <span className="text-[11px] font-bold text-stone-900">Khổ giấy</span>
@@ -665,7 +665,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
             {/* Step 2: Kiểu dàn và số ảnh */}
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shrink-0">
                   2
                 </span>
                 <span className="text-[11px] font-bold text-stone-900">Kiểu dàn và số ảnh</span>
@@ -837,10 +837,10 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
-                    <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[11px] font-bold flex items-center justify-center">
+                    <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shrink-0">
                       3
                     </span>
-                    <span className="text-xs font-bold text-stone-900">Mẫu khung & Khổ in của tiệm</span>
+                    <span className="text-[11px] font-bold text-stone-900">Mẫu khung & Khổ in của tiệm</span>
                   </div>
                   <span className="text-[10px] text-stone-400 font-medium">
                     {templateSearch.trim()
@@ -1357,7 +1357,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
             <div className="pt-2 border-t border-stone-200/80 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold leading-none tabular-nums flex items-center justify-center shrink-0">
                     4
                   </span>
                   <span className="text-[11px] font-bold text-stone-900">Chất liệu giấy & Cán màng</span>
