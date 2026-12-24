@@ -465,7 +465,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
         lamination
       },
       pages: finalLayoutResult.pages,
-      totalPhotosCount: finalLayoutResult.totalSlots
+      totalPhotosCount: finalLayoutResult.totalSlots,
+      billedPhotosCount: layoutMode === 'single' ? photoCount : undefined
     };
 
     onCreateProject(newProject);
