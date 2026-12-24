@@ -232,9 +232,12 @@ export function App() {
       return total;
     }
 
-    // Single mode: calculate based on total configured slots on sheets
+    // Single mode: use billedPhotosCount override if set (shared sheet / filler photos), otherwise total slots on sheets
     const totalSlots = activeProject.pages.reduce((acc, pg) => acc + pg.placedPhotos.length, 0);
-    const slotsCount = totalSlots > 0 ? totalSlots : (activeProject.totalPhotosCount || activeProject.photos.length);
+    const autoCount = totalSlots > 0 ? totalSlots : (activeProject.totalPhotosCount || activeProject.photos.length);
+    const slotsCount = (activeProject.billedPhotosCount !== undefined && activeProject.billedPhotosCount > 0)
+      ? activeProject.billedPhotosCount
+      : autoCount;
     if (slotsCount === 0) return 0;
 
     // Find matching template customPrice
@@ -1511,6 +1514,18 @@ export function App() {
               onRedo={handleRedo}
               saveIndicator={saveIndicator}
               totalPrice={estimatedOrderPrice}
+              billedPhotosCount={activeProject.layoutConfig.mode === 'single' ? activeProject.billedPhotosCount : undefined}
+              totalSlotsOnSheets={activeProject.pages.reduce((acc, pg) => acc + pg.placedPhotos.length, 0)}
+              onUpdateBilledPhotosCount={
+                activeProject.layoutConfig.mode === 'single'
+                  ? (nextCount) => {
+                      const updated = { ...activeProject, billedPhotosCount: nextCount, updatedAt: new Date().toISOString() };
+                      setActiveProject(updated);
+                      storageManager.saveProject(updated);
+                      setProjects(storageManager.getProjects());
+                    }
+                  : undefined
+              }
             />
 
             {/* 3 Columns Editor Body matching PicDesk */}

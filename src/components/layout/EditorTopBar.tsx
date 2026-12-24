@@ -64,6 +64,9 @@ interface EditorTopBarProps {
   onRedo: () => void;
   saveIndicator: boolean;
   totalPrice?: number;
+  billedPhotosCount?: number;
+  totalSlotsOnSheets?: number;
+  onUpdateBilledPhotosCount?: (count?: number) => void;
 }
 
 export const EditorTopBar: React.FC<EditorTopBarProps> = ({
@@ -99,11 +102,16 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
   onUndo,
   onRedo,
   saveIndicator,
-  totalPrice
+  totalPrice,
+  billedPhotosCount,
+  totalSlotsOnSheets,
+  onUpdateBilledPhotosCount
 }) => {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState(orderName);
   const [isCustomerDropdownOpen, setIsCustomerDropdownOpen] = useState(false);
+  const [isBilledPopoverOpen, setIsBilledPopoverOpen] = useState(false);
+  const [billedDraft, setBilledDraft] = useState<string>('');
   const [isNewCustomerModalOpen, setIsNewCustomerModalOpen] = useState(false);
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
@@ -418,19 +426,75 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
           )}
         </div>
 
-        {/* Pricing status badge (Desktop/Tablet) */}
-        {totalPrice && totalPrice > 0 ? (
-          <span 
-            className="hidden sm:inline-flex text-[10px] font-bold bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-full border border-emerald-200 shadow-2xs"
-            title="Giá ước tính theo số ảnh và cấu hình bảng giá"
+        {/* Pricing status badge (clickable to adjust billed photo count for shared sheets) */}
+        <div className="relative hidden sm:block">
+          <button
+            type="button"
+            onClick={() => {
+              if (!onUpdateBilledPhotosCount) return;
+              setBilledDraft(String(billedPhotosCount || totalSlotsOnSheets || ''));
+              setIsBilledPopoverOpen(prev => !prev);
+            }}
+            className={`inline-flex items-center gap-1 text-[10px] font-bold px-2.5 py-0.5 rounded-full border shadow-2xs transition ${
+              totalPrice && totalPrice > 0
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                : 'bg-stone-100 text-stone-600 border-stone-200 hover:bg-stone-200/70'
+            }`}
+            title="Bấm để chỉnh số ảnh tính tiền (hữu ích khi ghép đơn / chèn ảnh tiệm vào ô trống)"
           >
-            {totalPrice.toLocaleString('vi-VN')} đ
-          </span>
-        ) : (
-          <span className="hidden sm:inline-flex text-[10px] font-bold bg-stone-100 text-stone-600 px-2 py-0.5 rounded-full border border-stone-200">
-            Chưa báo giá
-          </span>
-        )}
+            {billedPhotosCount !== undefined && billedPhotosCount > 0 && (
+              <span className="text-emerald-800/80 font-semibold">{billedPhotosCount} ảnh •</span>
+            )}
+            <span>{totalPrice && totalPrice > 0 ? `${totalPrice.toLocaleString('vi-VN')} đ` : 'Chưa báo giá'}</span>
+          </button>
+
+          {isBilledPopoverOpen && onUpdateBilledPhotosCount && (
+            <>
+              <div className="fixed inset-0 z-40" onClick={() => setIsBilledPopoverOpen(false)} />
+              <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-stone-200 rounded-xl shadow-xl p-3 text-xs z-50 space-y-2.5 animate-in fade-in duration-100">
+                <div>
+                  <span className="font-bold text-stone-900 block">Số ảnh tính tiền</span>
+                  <span className="text-[10px] text-stone-500 block mt-0.5">
+                    Tổng ô trên tờ: <strong>{totalSlotsOnSheets || 0} ô</strong>. Giảm xuống nếu bạn ghép thêm ảnh tiệm / khách khác.
+                  </span>
+                </div>
+                <input
+                  type="number"
+                  min={1}
+                  inputMode="numeric"
+                  value={billedDraft}
+                  onChange={(e) => setBilledDraft(e.target.value)}
+                  className="w-full px-2.5 py-1.5 bg-stone-50 border border-stone-200 rounded-lg font-bold text-stone-900 focus:outline-none focus:border-stone-900"
+                  placeholder="VD: 48"
+                  autoFocus
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateBilledPhotosCount(undefined);
+                      setIsBilledPopoverOpen(false);
+                    }}
+                    className="text-[11px] font-semibold text-stone-500 hover:text-stone-900"
+                  >
+                    Theo số ô
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const n = Math.max(1, parseInt(billedDraft, 10) || 0);
+                      onUpdateBilledPhotosCount(n > 0 ? n : undefined);
+                      setIsBilledPopoverOpen(false);
+                    }}
+                    className="px-3 py-1 bg-stone-900 hover:bg-stone-800 text-white font-bold rounded-lg text-[11px]"
+                  >
+                    Áp dụng
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
 
         {/* Undo / Redo */}
         <div className="flex items-center gap-0.5 border-l border-stone-200 pl-1.5 shrink-0">

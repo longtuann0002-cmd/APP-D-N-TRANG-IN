@@ -340,7 +340,10 @@ export function getProjectTotalAmount(project: Project, templates: TemplateItem[
   }
 
   const totalSlots = project.pages.reduce((acc, pg) => acc + pg.placedPhotos.length, 0);
-  const slotsCount = totalSlots > 0 ? totalSlots : (project.totalPhotosCount || project.photos.length);
+  const autoCount = totalSlots > 0 ? totalSlots : (project.totalPhotosCount || project.photos.length);
+  const slotsCount = (project.billedPhotosCount !== undefined && project.billedPhotosCount > 0)
+    ? project.billedPhotosCount
+    : autoCount;
   if (slotsCount === 0) return 0;
 
   const matchingTpl = templates.find(t =>
