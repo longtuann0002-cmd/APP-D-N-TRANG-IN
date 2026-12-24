@@ -832,8 +832,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                   )}
                 </div>
 
-                {/* Grid Mẫu của tiệm: Trực quan, chọn 1 lần ăn ngay khổ + viền + giá */}
-                <div className="grid grid-cols-3 gap-2.5 max-h-72 overflow-y-auto pr-1 mb-2.5">
+                {/* Grid Mẫu của tiệm: Rộng thoáng, nhìn được nhiều khổ cùng lúc (PC 4 cột / Mobile 2 cột) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 max-h-[58dvh] md:max-h-[460px] overflow-y-auto pr-1 mb-2.5">
                   {(() => {
                     const q = templateSearch.trim().toLowerCase().replace(/×/g, 'x');
                     const filtered = q
@@ -849,7 +849,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
 
                     if (filtered.length === 0) {
                       return (
-                        <div className="col-span-3 py-6 text-center text-xs text-stone-400 bg-stone-50 rounded-xl border border-dashed border-stone-200">
+                        <div className="col-span-full py-6 text-center text-xs text-stone-400 bg-stone-50 rounded-xl border border-dashed border-stone-200">
                           Không tìm thấy mẫu phù hợp với &ldquo;{templateSearch}&rdquo;
                         </div>
                       );
@@ -861,8 +861,8 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                     const hMm = tpl.photoSize?.heightMm || 90;
                     const ratio = wMm / hMm;
 
-                    // Fit inside 56×84 px box while preserving aspect ratio (supports tall strips)
-                    const maxW = 56, maxH = 84;
+                    // Fit inside 48×64 px box while preserving aspect ratio (supports tall strips)
+                    const maxW = 48, maxH = 64;
                     let cardW: number, cardH: number;
                     if (ratio > maxW / maxH) {
                       cardW = maxW;
@@ -1042,7 +1042,7 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       <div
                         key={tpl.id}
                         onClick={() => handleSelectTemplate(tpl)}
-                        className={`rounded-2xl border p-2.5 cursor-pointer transition relative flex flex-col justify-between ${
+                        className={`rounded-xl border p-2 cursor-pointer transition relative flex flex-col justify-between ${
                           isSelected
                             ? 'border-2 border-stone-900 bg-white shadow-xs'
                             : 'border-stone-200/90 bg-white hover:border-stone-300'
@@ -1050,22 +1050,27 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                       >
                         {/* Checkmark badge */}
                         {isSelected && (
-                          <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-stone-900 text-white flex items-center justify-center z-10 shadow-xs">
+                          <div className="absolute top-1.5 right-1.5 w-4 h-4 rounded-full bg-stone-900 text-white flex items-center justify-center z-10 shadow-xs">
                             <Check className="w-2.5 h-2.5" />
                           </div>
                         )}
 
-                        {/* Thumbnail preview — always correct aspect ratio & authentic frame look */}
-                        <div className="w-full bg-[#e7e5e4]/50 rounded-xl flex items-center justify-center mb-2 overflow-hidden" style={{ height: '92px' }}>
+                        {/* Thumbnail preview — compact height so more sizes fit on screen */}
+                        <div className="w-full bg-[#e7e5e4]/50 rounded-lg flex items-center justify-center mb-1.5 overflow-hidden" style={{ height: '72px' }}>
                           {renderCardAperture()}
                         </div>
 
-                        {/* Template name & Price */}
-                        <div className="flex items-center justify-between px-0.5 mt-0.5">
-                          <span className="text-xs font-bold text-stone-900 block truncate flex-1" title={tpl.name}>
-                            {tpl.name}
+                        {/* Row 1: Full readable template name */}
+                        <span className="text-[11px] font-bold text-stone-900 block truncate leading-tight" title={tpl.name}>
+                          {tpl.name}
+                        </span>
+
+                        {/* Row 2: Dimensions (mm) & Price badge */}
+                        <div className="flex items-center justify-between gap-1 mt-1">
+                          <span className="text-[10px] font-mono text-stone-500 truncate">
+                            {wMm}×{hMm}
                           </span>
-                          <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/60 shrink-0 ml-1">
+                          <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200/60 shrink-0">
                             {(tpl.customPrice || 2000).toLocaleString('vi-VN')} đ
                           </span>
                         </div>
