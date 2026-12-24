@@ -189,7 +189,13 @@ export async function createCloudPreviewBlob(file: File, maxDim: number = 2000):
  * Dark photos receive a stronger boost; bright/high-highlight photos receive minimal or zero boost.
  */
 export async function analyzePhotoForL8050(photo: PhotoItem): Promise<PhotoFilterSettings> {
-  const fallback: PhotoFilterSettings = { brightness: 10, contrast: -4, saturation: -6, preset: 'l8050' };
+  const fallback: PhotoFilterSettings = {
+    brightness: 8,
+    contrast: 3,
+    saturation: -10,
+    redCastCorrection: 5,
+    preset: 'l8050'
+  };
   const candidateUrl = photo.url || photo.cloudUrl || photo.thumbnailUrl;
   if (!candidateUrl) return fallback;
 
@@ -220,11 +226,17 @@ export async function analyzePhotoForL8050(photo: PhotoItem): Promise<PhotoFilte
         let lumaSum = 0;
         let highlightCount = 0;
         let satSum = 0;
+        let rSum = 0;
+        let gSum = 0;
+        let bSum = 0;
 
         for (let i = 0; i < data.length; i += 4) {
           const r = data[i];
           const g = data[i + 1];
           const b = data[i + 2];
+          rSum += r;
+          gSum += g;
+          bSum += b;
           const luma = 0.299 * r + 0.587 * g + 0.114 * b;
           lumaSum += luma;
           if (luma > 235) highlightCount++;
@@ -239,31 +251,35 @@ export async function analyzePhotoForL8050(photo: PhotoItem): Promise<PhotoFilte
         const meanLuma = lumaSum / totalPixels;
         const highlightRatio = highlightCount / totalPixels;
         const meanSat = satSum / totalPixels;
+        const meanR = rSum / totalPixels;
+        const meanG = gSum / totalPixels;
+        const meanB = bSum / totalPixels;
 
         let brightness = 0;
-        let contrast = -2;
-        let saturation = -5;
+        let contrast = 2;
+        let saturation = -10;
 
+        // Avoid negative contrast (negative contrast lifts blacks -> dull/hazy prints on L8050)
         if (meanLuma > 190 || highlightRatio > 0.15) {
           brightness = 0;
-          contrast = 2;
-          saturation = -4;
+          contrast = 4;
+          saturation = -8;
         } else if (meanLuma >= 155) {
           brightness = Math.round(1 + ((190 - meanLuma) / 35) * 3); // +1 to +4
-          contrast = 0;
-          saturation = -6;
+          contrast = 3;
+          saturation = -10;
         } else if (meanLuma >= 120) {
           brightness = Math.round(5 + ((155 - meanLuma) / 35) * 4); // +5 to +9
-          contrast = -2;
-          saturation = -6;
+          contrast = 2;
+          saturation = -10;
         } else if (meanLuma >= 85) {
-          brightness = Math.round(10 + ((120 - meanLuma) / 35) * 5); // +10 to +15
-          contrast = -4;
-          saturation = -5;
+          brightness = Math.round(10 + ((120 - meanLuma) / 35) * 4); // +10 to +14
+          contrast = 2;
+          saturation = -9;
         } else {
-          brightness = Math.round(16 + Math.min(1, (85 - meanLuma) / 60) * 6); // +16 to +22
-          contrast = -6;
-          saturation = -3;
+          brightness = Math.round(15 + Math.min(1, (85 - meanLuma) / 60) * 5); // +15 to +20
+          contrast = 1;
+          saturation = -7;
         }
 
         // Guard highlights if moderately bright (>8% near-white pixels)
@@ -271,17 +287,30 @@ export async function analyzePhotoForL8050(photo: PhotoItem): Promise<PhotoFilte
           brightness = Math.max(2, Math.round(brightness * 0.5));
         }
 
-        // Ease oversaturated photos slightly more for L8050 dye ink
+        // Ease oversaturated photos more for L8050 dye ink
         if (meanSat > 55) {
           saturation -= 4;
         } else if (meanSat > 42) {
           saturation -= 2;
         }
 
+        // Smart anti-red cast compensation (adds subtle Cyan by cutting Red)
+        // Base 5% compensates Epson L8050 dye/compatible ink magenta-red drift
+        const redExcess = meanR - (meanG + meanB) / 2;
+        let redCastCorrection = 5;
+        if (redExcess > 28) {
+          redCastCorrection = 9;
+        } else if (redExcess > 16) {
+          redCastCorrection = 7;
+        } else if (redExcess < -10) {
+          redCastCorrection = 3;
+        }
+
         resolve({
           brightness,
           contrast,
           saturation,
+          redCastCorrection,
           preset: 'l8050'
         });
       } catch {

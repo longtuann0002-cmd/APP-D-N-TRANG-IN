@@ -134,6 +134,7 @@ export interface PhotoFilterSettings {
   brightness?: number; // -100 to 100
   contrast?: number; // -100 to 100
   saturation?: number; // -100 to 100
+  redCastCorrection?: number; // 0 to 20 (% red cut / cyan boost for Epson L8050)
   preset?: 'none' | 'bw' | 'vintage' | 'warm' | 'cool' | 'l8050';
 }
 

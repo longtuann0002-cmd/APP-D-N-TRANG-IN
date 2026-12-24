@@ -16,6 +16,9 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
   const [brightness, setBrightness] = useState<number>(photo.filters?.brightness || 0);
   const [contrast, setContrast] = useState<number>(photo.filters?.contrast || 0);
   const [saturation, setSaturation] = useState<number>(photo.filters?.saturation || 0);
+  const [redCastCorrection, setRedCastCorrection] = useState<number>(
+    photo.filters?.redCastCorrection ?? (photo.filters?.preset === "l8050" ? 5 : 0)
+  );
   const [preset, setPreset] = useState<"none" | "bw" | "vintage" | "warm" | "cool" | "l8050">(photo.filters?.preset || "none");
   const [applyToAll, setApplyToAll] = useState(false);
 
@@ -35,10 +38,12 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
       setBrightness(0);
       setContrast(0);
       setSaturation(0);
+      setRedCastCorrection(0);
     } else if (p === "l8050") {
-      setBrightness(10);
-      setContrast(-4);
-      setSaturation(-6);
+      setBrightness(8);
+      setContrast(3);
+      setSaturation(-10);
+      setRedCastCorrection(5);
     } else if (p === "bw") {
       setContrast(10);
       setBrightness(5);
@@ -61,6 +66,7 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
         brightness,
         contrast,
         saturation,
+        redCastCorrection,
         preset
       },
       applyToAll
@@ -86,15 +92,25 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
 
         <div className="p-5 flex-1 overflow-y-auto flex flex-col md:flex-row gap-5 items-center">
           <div className="w-48 h-56 bg-stone-900 rounded-xl overflow-hidden flex items-center justify-center shadow-md shrink-0">
-            <img
-              src={photo.url}
-              alt={photo.originalName}
-              className="max-w-full max-h-full object-contain transition-all"
-              style={{
-                filter: filterStr.trim() || undefined,
-                transform: "rotate(" + (photo.rotation || 0) + "deg) " + (photo.flipHorizontal ? "scaleX(-1)" : "")
-              }}
-            />
+            <div className="relative inline-flex max-w-full max-h-full">
+              <img
+                src={photo.url}
+                alt={photo.originalName}
+                className="max-w-full max-h-full object-contain transition-all"
+                style={{
+                  filter: filterStr.trim() || undefined,
+                  transform: "rotate(" + (photo.rotation || 0) + "deg) " + (photo.flipHorizontal ? "scaleX(-1)" : "")
+                }}
+              />
+              {redCastCorrection > 0 && (
+                <div
+                  className="pointer-events-none absolute inset-0 mix-blend-multiply"
+                  style={{
+                    backgroundColor: `rgb(${Math.max(200, Math.round(255 * (1 - redCastCorrection / 100)))}, ${Math.max(235, Math.round(255 * (1 - redCastCorrection / 500)))}, 255)`
+                  }}
+                />
+              )}
+            </div>
           </div>
 
           <div className="flex-1 w-full flex flex-col gap-3">
@@ -169,6 +185,21 @@ export const PhotoFilterModal: React.FC<PhotoFilterModalProps> = ({
                   value={saturation}
                   onChange={(e) => setSaturation(parseInt(e.target.value))}
                   className="w-full accent-stone-900 h-1.5 bg-stone-200 rounded-lg cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold text-sky-800 mb-1">
+                  <span>Khử ám đỏ (Bù Cyan L8050)</span>
+                  <span className="font-mono text-[11px] text-sky-600">{redCastCorrection}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="18"
+                  value={redCastCorrection}
+                  onChange={(e) => setRedCastCorrection(parseInt(e.target.value))}
+                  className="w-full accent-sky-600 h-1.5 bg-sky-100 rounded-lg cursor-pointer"
                 />
               </div>
             </div>

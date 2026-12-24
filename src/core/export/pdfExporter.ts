@@ -121,6 +121,18 @@ async function renderPhotoToJpeg(
     const drawY = -drawH / 2 + (offsetYPercent / 100) * localSlotH;
 
     ctx.drawImage(img, 0, 0, imgW, imgH, drawX, drawY, drawW, drawH);
+
+    // Anti-red / Cyan color-balance compensation for Epson L8050
+    const redCut = filters?.redCastCorrection ?? (filters?.preset === 'l8050' ? 5 : 0);
+    if (redCut > 0) {
+      const rMul = Math.max(200, Math.round(255 * (1 - redCut / 100)));
+      const gMul = Math.max(235, Math.round(255 * (1 - redCut / 500)));
+      ctx.filter = 'none';
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgb(${rMul}, ${gMul}, 255)`;
+      ctx.fillRect(drawX, drawY, drawW, drawH);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.restore();
 
     return canvas.toDataURL('image/jpeg', 0.95);
