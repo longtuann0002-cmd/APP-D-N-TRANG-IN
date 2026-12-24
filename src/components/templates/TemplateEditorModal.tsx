@@ -451,6 +451,9 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                   type="button"
                   onClick={() => {
                     setIsCustomSizeMode(true);
+                    if (!isEditing || name.startsWith('Mẫu ') || name === 'Mẫu Polaroid tùy chỉnh') {
+                      setName('');
+                    }
                     setTimeout(() => {
                       customWidthInputRef.current?.focus();
                       customWidthInputRef.current?.select();
@@ -478,6 +481,9 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                   max="300"
                   value={widthMm}
                   onChange={(e) => {
+                    if (!isCustomSizeMode && (name.startsWith('Mẫu ') || name === 'Mẫu Polaroid tùy chỉnh')) {
+                      setName('');
+                    }
                     setIsCustomSizeMode(true);
                     setWidthMm(parseInt(e.target.value) || 54);
                   }}
@@ -496,6 +502,9 @@ export const TemplateEditorModal: React.FC<TemplateEditorModalProps> = ({
                   max="400"
                   value={heightMm}
                   onChange={(e) => {
+                    if (!isCustomSizeMode && (name.startsWith('Mẫu ') || name === 'Mẫu Polaroid tùy chỉnh')) {
+                      setName('');
+                    }
                     setIsCustomSizeMode(true);
                     setHeightMm(parseInt(e.target.value) || 86);
                   }}
