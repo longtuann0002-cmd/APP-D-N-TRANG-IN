@@ -1099,64 +1099,39 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
                   })()}
                 </div>
 
-                {/* Thông tin mẫu đang chọn (ẩn khi đang dùng khổ tùy chỉnh riêng) */}
+                {/* Thông tin mẫu đang chọn (Compact single-line bar) */}
                 {!isUsingCustomSize ? (
-                  <div className="mb-3 p-2.5 bg-emerald-50/90 border border-emerald-200/90 rounded-2xl flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                      <span className="text-emerald-950 font-bold">{currentPresetName}</span>
-                      <span className="text-emerald-700 font-mono text-[11px]">({customPhotoW}×{customPhotoH} mm)</span>
-                      <span className="text-stone-300">•</span>
-                      <span className="text-emerald-800 text-[11px]">
-                        {selectedTemplate.subSlotLayout === 'strip-4'
-                          ? 'Dải 4 ảnh Photobooth'
-                          : selectedTemplate.subSlotLayout === 'strip-3'
-                          ? 'Dải 3 ảnh Photobooth'
-                          : selectedTemplate.subSlotLayout === 'strip-2'
-                          ? 'Dải 2 ảnh Photobooth'
-                          : selectedTemplate.subSlotLayout === 'grid-2x2'
-                          ? 'Lưới 4 ảnh 2×2 Photobooth'
-                          : selectedTemplate.borderStyle === 'polaroid' 
-                          ? `Polaroid chân ${selectedTemplate.polaroidBottomMm || 12}mm` 
-                          : selectedTemplate.borderStyle === 'thin' 
-                          ? 'Viền mỏng đều' 
-                          : selectedTemplate.borderStyle === 'asymmetric'
-                          ? 'Viền 1 cạnh (Lề sổ tay)'
-                          : selectedTemplate.borderStyle === 'custom' 
-                          ? 'Viền hoa văn' 
-                          : 'Không viền (Full bleed)'}
-                      </span>
+                  <div className="mb-1.5 px-2.5 py-1.5 bg-emerald-50/90 border border-emerald-200/90 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                      <span className="text-emerald-950 font-bold truncate">{currentPresetName}</span>
+                      <span className="text-emerald-700 font-mono text-[10px] shrink-0">({customPhotoW}×{customPhotoH})</span>
                     </div>
-                    <div className="text-right shrink-0">
-                      <span className="font-extrabold text-emerald-800 text-xs block">
-                        {currentPricing.unitPrice.toLocaleString('vi-VN')} đ/ảnh
-                      </span>
-                      <span className="text-[10px] text-emerald-700 font-semibold block">
-                        {currentPricing.tierSummary}
-                      </span>
-                    </div>
+                    <span className="font-extrabold text-emerald-800 text-[11px] shrink-0">
+                      {currentPricing.unitPrice.toLocaleString('vi-VN')} đ/ảnh
+                    </span>
                   </div>
                 ) : (
-                  <div className="mb-3 p-2.5 bg-amber-50/90 border border-amber-200/90 rounded-2xl flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-2">
-                      <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                      <span className="text-amber-950 font-bold">Khổ tùy chỉnh độc lập</span>
-                      <span className="text-amber-700 font-mono text-[11px]">({customPhotoW}×{customPhotoH} mm)</span>
+                  <div className="mb-1.5 px-2.5 py-1.5 bg-amber-50/90 border border-amber-200/90 rounded-xl flex items-center justify-between gap-2 text-[11px]">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span className="text-amber-950 font-bold truncate">Khổ tùy chỉnh độc lập</span>
+                      <span className="text-amber-700 font-mono text-[10px] shrink-0">({customPhotoW}×{customPhotoH})</span>
                     </div>
-                    <span className="font-extrabold text-amber-800 text-xs shrink-0">
+                    <span className="font-extrabold text-amber-800 text-[11px] shrink-0">
                       {currentPricing.unitPrice.toLocaleString('vi-VN')} đ/ảnh
                     </span>
                   </div>
                 )}
 
                 {/* Link Nhập/Đóng khổ tùy chỉnh */}
-                <div className="pt-1">
+                <div>
                   <button
                     type="button"
                     onClick={() => setIsCustomSizeOpen(!isCustomSizeOpen)}
-                    className="flex items-center gap-1.5 text-xs font-bold text-stone-800 hover:text-stone-900"
+                    className="flex items-center gap-1.5 text-[11px] font-bold text-stone-700 hover:text-stone-900"
                   >
-                    <Edit3 className="w-3.5 h-3.5" />
+                    <Edit3 className="w-3 h-3" />
                     <span>{isCustomSizeOpen ? 'Đóng khổ tùy chỉnh' : 'Nhập khổ tùy chỉnh (mm, cm, inch)'}</span>
                   </button>
 
@@ -1350,93 +1325,82 @@ export const NewOrderModal: React.FC<NewOrderModalProps> = ({
               </div>
             )}
 
-            {/* Step 4: Chất liệu giấy & Cán màng (Ép plastic) */}
-            <div className="pt-3 border-t border-stone-200/80">
-              <div className="flex items-center gap-2 mb-2.5">
-                <span className="w-5 h-5 rounded-full bg-stone-900 text-white text-[11px] font-bold flex items-center justify-center">
-                  4
+            {/* Step 4: Chất liệu giấy & Cán màng (Compact) */}
+            <div className="pt-2 border-t border-stone-200/80 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-4 h-4 rounded-full bg-stone-900 text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                    4
+                  </span>
+                  <span className="text-[11px] font-bold text-stone-900">Chất liệu giấy & Cán màng</span>
+                </div>
+                <span className="text-[10px] text-stone-400">
+                  {orderQty >= 50 ? 'Mốc ≥ 50 ảnh' : 'Mốc < 50 ảnh'}
                 </span>
-                <span className="text-xs font-bold text-stone-900">Chất liệu giấy & Ép plastic / Cán màng</span>
               </div>
 
               {/* Chất liệu giấy */}
-              <div className="mb-3">
-                <div className="text-[11px] font-bold text-stone-600 mb-1.5 flex items-center justify-between">
-                  <span>Chất liệu giấy in ảnh:</span>
-                  <span className="text-[10px] text-stone-400 font-normal">Cùng đơn giá</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaperFinish('glossy')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-between ${
-                      paperFinish === 'glossy'
-                        ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <span>Giấy bóng (Glossy)</span>
-                    {paperFinish === 'glossy' && <Check className="w-3.5 h-3.5 text-emerald-400" />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setPaperFinish('silk')}
-                    className={`py-2 px-3 rounded-xl border text-xs font-bold transition flex items-center justify-between ${
-                      paperFinish === 'silk'
-                        ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <span>Giấy lụa (Silk/Satin)</span>
-                    {paperFinish === 'silk' && <Check className="w-3.5 h-3.5 text-emerald-400" />}
-                  </button>
-                </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPaperFinish('glossy')}
+                  className={`py-1.5 px-2.5 rounded-xl border text-[11px] font-bold transition flex items-center justify-between ${
+                    paperFinish === 'glossy'
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <span>Giấy bóng</span>
+                  {paperFinish === 'glossy' && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaperFinish('silk')}
+                  className={`py-1.5 px-2.5 rounded-xl border text-[11px] font-bold transition flex items-center justify-between ${
+                    paperFinish === 'silk'
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <span>Giấy lụa</span>
+                  {paperFinish === 'silk' && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
+                </button>
               </div>
 
               {/* Ép plastic / Cán màng */}
-              <div className="mb-2">
-                <div className="text-[11px] font-bold text-stone-600 mb-1.5 flex items-center justify-between">
-                  <span>Ép plastic / Cán màng bảo vệ:</span>
-                  <span className="text-[10px] text-stone-400 font-normal">
-                    {orderQty >= 50 ? 'Mốc ≥ 50 ảnh (ưu đãi)' : 'Mốc < 50 ảnh'}
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setLamination('none')}
+                  className={`py-1.5 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-between gap-1 ${
+                    lamination === 'none'
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <span className="truncate">Không cán</span>
+                  <span className={`text-[10px] font-normal shrink-0 ${lamination === 'none' ? 'text-stone-300' : 'text-stone-400'}`}>0 đ</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLamination('plastic_matte')}
+                  className={`py-1.5 px-2 rounded-xl border text-[11px] font-bold transition flex items-center justify-between gap-1 ${
+                    lamination === 'plastic_matte'
+                      ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
+                      : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
+                  }`}
+                >
+                  <span className="truncate">Cán màng</span>
+                  <span className={`text-[10px] font-bold shrink-0 ${lamination === 'plastic_matte' ? 'text-amber-300' : 'text-stone-500'}`}>
+                    +{previewLaminationFee.toLocaleString('vi-VN')}đ
                   </span>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setLamination('none')}
-                    className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition text-center ${
-                      lamination === 'none'
-                        ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <div className="truncate">Không cán</div>
-                    <div className={`text-[10px] font-normal ${lamination === 'none' ? 'text-stone-300' : 'text-stone-400'}`}>0 đ</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLamination('plastic_matte')}
-                    className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition text-center ${
-                      lamination === 'plastic_matte'
-                        ? 'bg-stone-900 text-white border-stone-900 shadow-xs'
-                        : 'bg-white text-stone-700 border-stone-200 hover:border-stone-300'
-                    }`}
-                  >
-                    <div className="truncate">Ép plastic / Cán màng</div>
-                    <div className={`text-[10px] font-normal ${lamination === 'plastic_matte' ? 'text-amber-300 font-bold' : 'text-stone-500'}`}>
-                      +{previewLaminationFee.toLocaleString('vi-VN')} đ/ảnh
-                    </div>
-                  </button>
-                </div>
+                </button>
               </div>
 
-              {/* Ghi chú cán màng */}
-              <div className="p-2.5 bg-amber-50/80 border border-amber-200/90 rounded-xl text-[11px] text-amber-900 flex items-start gap-2 mb-3">
-                <span className="shrink-0 text-sm">💡</span>
-                <div>
-                  <strong>Lưu ý nhỏ:</strong> Chỉ nên chọn cán màng trên nền giấy bóng để màu sắc và độ bám dính đạt chuẩn nhất.
-                </div>
+              {/* Ghi chú cán màng (Compact 1-line) */}
+              <div className="px-2.5 py-1.5 bg-amber-50/80 border border-amber-200/90 rounded-lg text-[10px] text-amber-900 flex items-center gap-1.5">
+                <span className="shrink-0">💡</span>
+                <span className="truncate">Chỉ nên cán màng trên nền giấy bóng để đạt chuẩn màu.</span>
               </div>
 
               {/* Bảng tính đơn giá theo mốc số lượng & tổng tiền */}
