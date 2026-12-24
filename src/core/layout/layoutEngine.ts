@@ -503,19 +503,38 @@ export function computeLayout(
       }
     }
 
-    // Fallback only if photo is larger than the entire printable area in both orientations
+    // Fallback when photo is larger than the margined printable area (e.g. A4 on A4, 10x15 on 10x15, A5 on A5).
+    // Center on the FULL physical sheet (ignoring default margins) and auto-rotate if that better matches the sheet.
     if (candidates.length === 0) {
+      const fitsUprightFull = photoW <= paperW + EPS && photoH <= paperH + EPS;
+      const fitsRotatedFull = layoutConfig.allowRotation && photoH <= paperW + EPS && photoW <= paperH + EPS;
+
+      let useRotated = false;
+      if (fitsRotatedFull && !fitsUprightFull) {
+        useRotated = true;
+      } else if (layoutConfig.allowRotation && !fitsUprightFull) {
+        // Pick the orientation that minimizes area overflow against the physical sheet
+        const uprightScale = Math.min(paperW / photoW, paperH / photoH);
+        const rotatedScale = Math.min(paperW / photoH, paperH / photoW);
+        useRotated = rotatedScale > uprightScale + EPS;
+      }
+
+      const fitW = useRotated ? photoH : photoW;
+      const fitH = useRotated ? photoW : photoH;
+      const calX = printerOffsetX || 0;
+      const calY = printerOffsetY || 0;
+
       candidates.push({
         name: 'fallback-single',
         count: 1,
         slots: [{
-          x: printableX + Math.max(0, (printableW - photoW) / 2),
-          y: printableY + Math.max(0, (printableH - photoH) / 2),
-          width: photoW,
-          height: photoH,
-          rotated: false
+          x: (paperW - fitW) / 2 + calX,
+          y: (paperH - fitH) / 2 + calY,
+          width: fitW,
+          height: fitH,
+          rotated: useRotated
         }],
-        uprightCount: 1
+        uprightCount: useRotated ? 0 : 1
       });
     }
 
