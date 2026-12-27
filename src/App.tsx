@@ -478,32 +478,95 @@ export function App() {
     return counts;
   }, [projects]);
 
-  // Push to undo history
+  // Preserve live in-memory blob URLs & File objects when restoring a history snapshot
+  const restoreLivePhotos = (snapshot: Project, current: Project | null): Project => {
+    const cloned: Project = JSON.parse(JSON.stringify(snapshot));
+    if (!current) return cloned;
+    const liveMap = new Map(current.photos.map(ph => [ph.id, ph]));
+    cloned.photos = cloned.photos.map(ph => {
+      const live = liveMap.get(ph.id);
+      if (live && (live.file || (live.url && live.url.startsWith('blob:')))) {
+        return {
+          ...ph,
+          url: live.url,
+          file: live.file,
+          cloudUrl: ph.cloudUrl || live.cloudUrl,
+          cloudPath: ph.cloudPath || live.cloudPath,
+          thumbnailUrl: ph.thumbnailUrl || live.thumbnailUrl
+        };
+      }
+      return ph;
+    });
+    return cloned;
+  };
+
+  // Push to undo history (capped at 30 steps)
   const pushHistory = (proj: Project) => {
+    const snapshot: Project = JSON.parse(JSON.stringify(proj));
     setHistory(prev => {
       const sliced = prev.slice(0, historyIndex + 1);
-      return [...sliced, JSON.parse(JSON.stringify(proj))];
+      const next = [...sliced, snapshot];
+      return next.length > 30 ? next.slice(next.length - 30) : next;
     });
-    setHistoryIndex(prev => prev + 1);
+    setHistoryIndex(prev => Math.min(29, prev + 1));
   };
 
   const handleUndo = () => {
     if (historyIndex > 0) {
-      const prevProj = history[historyIndex - 1];
-      setHistoryIndex(historyIndex - 1);
-      setActiveProject(JSON.parse(JSON.stringify(prevProj)));
-      storageManager.saveProject(prevProj);
+      const nextIdx = historyIndex - 1;
+      const prevProj = history[nextIdx];
+      const restored = restoreLivePhotos(prevProj, activeProjectRef.current);
+      setHistoryIndex(nextIdx);
+      activeProjectRef.current = restored;
+      setActiveProject(restored);
+      storageManager.saveProject(restored);
+      setProjects(storageManager.getProjects());
     }
   };
 
   const handleRedo = () => {
     if (historyIndex < history.length - 1) {
-      const nextProj = history[historyIndex + 1];
-      setHistoryIndex(historyIndex + 1);
-      setActiveProject(JSON.parse(JSON.stringify(nextProj)));
-      storageManager.saveProject(nextProj);
+      const nextIdx = historyIndex + 1;
+      const nextProj = history[nextIdx];
+      const restored = restoreLivePhotos(nextProj, activeProjectRef.current);
+      setHistoryIndex(nextIdx);
+      activeProjectRef.current = restored;
+      setActiveProject(restored);
+      storageManager.saveProject(restored);
+      setProjects(storageManager.getProjects());
     }
   };
+
+  // Keyboard shortcuts: Ctrl+Z / Cmd+Z (Undo) & Ctrl+Y / Ctrl+Shift+Z (Redo) in Editor
+  const undoRedoRef = useRef({ handleUndo, handleRedo });
+  undoRedoRef.current = { handleUndo, handleRedo };
+  useEffect(() => {
+    if (activeTab !== 'editor') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod) return;
+      const key = e.key.toLowerCase();
+      if (key === 'z' && !e.shiftKey) {
+        e.preventDefault();
+        undoRedoRef.current.handleUndo();
+      } else if (key === 'y' || (key === 'z' && e.shiftKey)) {
+        e.preventDefault();
+        undoRedoRef.current.handleRedo();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeTab]);
 
   // Re-calculate layout when project configs change (preserving existing slot assignments)
   const triggerLayoutRecalculation = (
@@ -576,19 +639,61 @@ export function App() {
   };
 
   // Quick auto layout button action ("⚡ Dàn nhanh") - packs all library photos into frames
+  // Also auto-switches full-sheet landscape layouts to landscape paper, and auto-rotates mismatched photos to fit slot orientation
   const handleQuickAutoLayout = () => {
     if (!activeProject || activeProject.photos.length === 0) return;
 
-    const paperWithOffset = {
+    const isSingleMode = activeProject.layoutConfig.mode === 'single';
+    const isLandscapeFrame = (activeProject.layoutConfig.customWidthMm || 0) > (activeProject.layoutConfig.customHeightMm || 0);
+    const desiredOrientation = isSingleMode && isLandscapeFrame ? 'landscape' : activeProject.paperConfig.orientation;
+
+    const paperWithOffset: PaperConfig = {
       ...activeProject.paperConfig,
+      orientation: desiredOrientation,
       printerOffsetX: printerCalibration.offsetX || 0,
       printerOffsetY: printerCalibration.offsetY || 0
     };
 
     const result = computeLayout(paperWithOffset, activeProject.layoutConfig, activeProject.photos);
 
+    // Auto-rotate photos so landscape photos align with landscape slots and portrait photos align with portrait slots
+    const targetRotationByPhotoId = new Map<string, number>();
+    const rotHeadOffset = activeProject.layoutConfig.rotationHeadDirection === 'right' ? 90 : 270;
+    const photoMap = new Map(activeProject.photos.map(p => [p.id, p]));
+
+    for (const page of result.pages) {
+      for (const slot of page.placedPhotos) {
+        if (!slot.photoId) continue;
+        // Skip photobooth multi-sub-slot frames
+        if (slot.subSlotLayout && slot.subSlotLayout !== 'single') continue;
+        const photo = photoMap.get(slot.photoId);
+        if (!photo || !photo.widthPx || !photo.heightPx) continue;
+        const slotAspectDiff = slot.width - slot.height;
+        const photoAspectDiff = photo.widthPx - photo.heightPx;
+        if (Math.abs(slotAspectDiff) < 1 || Math.abs(photoAspectDiff) < 20) continue;
+
+        const slotIsLandscape = slot.width > slot.height;
+        const curRot = ((photo.rotation || 0) + (slot.rotated ? rotHeadOffset : 0)) % 360;
+        const isSideways = curRot === 90 || curRot === 270;
+        const effectivePhotoIsLandscape = isSideways ? photo.heightPx > photo.widthPx : photo.widthPx > photo.heightPx;
+
+        if (effectivePhotoIsLandscape !== slotIsLandscape) {
+          targetRotationByPhotoId.set(photo.id, ((photo.rotation || 0) + 90) % 360);
+        }
+      }
+    }
+
+    const updatedPhotos = targetRotationByPhotoId.size > 0
+      ? activeProject.photos.map(p =>
+          targetRotationByPhotoId.has(p.id)
+            ? { ...p, rotation: targetRotationByPhotoId.get(p.id)! }
+            : p
+        )
+      : activeProject.photos;
+
     const updated: Project = {
       ...activeProject,
+      photos: updatedPhotos,
       paperConfig: paperWithOffset,
       pages: result.pages,
       totalPhotosCount: result.totalSlots,
