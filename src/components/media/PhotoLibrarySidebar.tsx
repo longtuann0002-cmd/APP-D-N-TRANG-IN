@@ -368,7 +368,7 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                   }`}
                 >
                   <img
-                    src={photo.url || photo.cloudUrl || photo.thumbnailUrl || ''}
+                    src={photo.thumbnailUrl || photo.url || photo.cloudUrl || ''}
                     alt={photo.originalName}
                     loading="lazy"
                     decoding="async"
@@ -378,9 +378,9 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
                       if (tried === '0' && photo.cloudUrl && imgEl.src !== photo.cloudUrl) {
                         imgEl.dataset.fallbackStage = '1';
                         imgEl.src = photo.cloudUrl;
-                      } else if ((tried === '0' || tried === '1') && photo.thumbnailUrl && imgEl.src !== photo.thumbnailUrl) {
+                      } else if ((tried === '0' || tried === '1') && photo.url && imgEl.src !== photo.url) {
                         imgEl.dataset.fallbackStage = '2';
-                        imgEl.src = photo.thumbnailUrl;
+                        imgEl.src = photo.url;
                       }
                     }}
                     className={`w-full h-full object-cover transition-transform ${isUsed ? 'brightness-90' : ''}`}

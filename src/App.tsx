@@ -478,24 +478,32 @@ export function App() {
     return counts;
   }, [projects]);
 
-  // Preserve live in-memory blob URLs & File objects when restoring a history snapshot
+  // Create a lightweight history snapshot without duplicating heavy base64 thumbnailUrl strings
+  const makeHistorySnapshot = (proj: Project): Project => {
+    const cloned: Project = JSON.parse(JSON.stringify({
+      ...proj,
+      photos: proj.photos.map(({ file: _f, thumbnailUrl: _t, ...rest }) => rest)
+    }));
+    return cloned;
+  };
+
+  // Preserve live in-memory blob URLs, File objects & thumbnails when restoring a history snapshot
   const restoreLivePhotos = (snapshot: Project, current: Project | null): Project => {
     const cloned: Project = JSON.parse(JSON.stringify(snapshot));
     if (!current) return cloned;
     const liveMap = new Map(current.photos.map(ph => [ph.id, ph]));
     cloned.photos = cloned.photos.map(ph => {
       const live = liveMap.get(ph.id);
-      if (live && (live.file || (live.url && live.url.startsWith('blob:')))) {
-        return {
-          ...ph,
-          url: live.url,
-          file: live.file,
-          cloudUrl: ph.cloudUrl || live.cloudUrl,
-          cloudPath: ph.cloudPath || live.cloudPath,
-          thumbnailUrl: ph.thumbnailUrl || live.thumbnailUrl
-        };
-      }
-      return ph;
+      if (!live) return ph;
+      const keepLiveUrl = !!(live.file || (live.url && live.url.startsWith('blob:')));
+      return {
+        ...ph,
+        url: keepLiveUrl ? live.url : (ph.url || live.url),
+        file: live.file,
+        cloudUrl: ph.cloudUrl || live.cloudUrl,
+        cloudPath: ph.cloudPath || live.cloudPath,
+        thumbnailUrl: ph.thumbnailUrl || live.thumbnailUrl
+      };
     });
     return cloned;
   };
@@ -511,9 +519,9 @@ export function App() {
     historyIndexRef.current = historyIndex;
   }, [historyIndex]);
 
-  // Push to undo history (capped at 30 steps) using refs to prevent stale closures
+  // Push to undo history (capped at 25 lightweight steps) using refs to prevent stale closures
   const pushHistory = (proj: Project) => {
-    const snapshot: Project = JSON.parse(JSON.stringify(proj));
+    const snapshot: Project = makeHistorySnapshot(proj);
     const curHistory = historyRef.current;
     const curIndex = historyIndexRef.current;
 
@@ -521,14 +529,14 @@ export function App() {
     let base: Project[];
     if (curHistory.length === 0 || curIndex < 0) {
       base = activeProjectRef.current && activeProjectRef.current.id === proj.id
-        ? [JSON.parse(JSON.stringify(activeProjectRef.current))]
+        ? [makeHistorySnapshot(activeProjectRef.current)]
         : [];
     } else {
       base = curHistory.slice(0, curIndex + 1);
     }
 
     const next = [...base, snapshot];
-    const capped = next.length > 30 ? next.slice(next.length - 30) : next;
+    const capped = next.length > 25 ? next.slice(next.length - 25) : next;
     const nextIdx = capped.length - 1;
 
     historyRef.current = capped;

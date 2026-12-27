@@ -50,7 +50,7 @@ export async function processUploadedFile(file: File): Promise<PhotoItem> {
     img.onload = () => {
       let thumbnailUrl: string | undefined;
       try {
-        thumbnailUrl = createThumbnail(img, 180, 0.6);
+        thumbnailUrl = createThumbnail(img, 120, 0.5);
       } catch {
         thumbnailUrl = undefined;
       }
