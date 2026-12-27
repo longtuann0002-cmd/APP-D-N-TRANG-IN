@@ -364,19 +364,30 @@ export const storageManager = {
   },
 
   // --- CLOUD SYNC (Supabase app_state table) ---
+  _lastLocalWriteAt: {} as Record<string, number>,
+  _pendingWrites: {} as Record<string, number>,
 
-  /** Internal helper: push one key to app_state table */
+  /** Internal helper: push one key to app_state table (tracks in-flight writes so pulls never revert fresh deletes) */
   _syncKeyToCloud(dataKey: string, value: unknown): void {
+    this._lastLocalWriteAt[dataKey] = Date.now();
     if (!isSupabaseConfigured() || !supabase) return;
+    this._pendingWrites[dataKey] = (this._pendingWrites[dataKey] || 0) + 1;
     supabase.auth.getSession().then(({ data: { session } }) => {
       const user = session?.user;
-      if (!user) return;
+      if (!user) {
+        this._pendingWrites[dataKey] = Math.max(0, (this._pendingWrites[dataKey] || 1) - 1);
+        return;
+      }
       supabase!.from('app_state').upsert(
         [{ user_id: user.id, data_key: dataKey, data_value: value, updated_at: new Date().toISOString() }],
         { onConflict: 'user_id,data_key' }
       ).then(({ error }) => {
+        this._pendingWrites[dataKey] = Math.max(0, (this._pendingWrites[dataKey] || 1) - 1);
+        this._lastLocalWriteAt[dataKey] = Date.now();
         if (error) console.warn(`Cloud sync [${dataKey}] error:`, error.message);
       });
+    }).catch(() => {
+      this._pendingWrites[dataKey] = Math.max(0, (this._pendingWrites[dataKey] || 1) - 1);
     });
   },
 
@@ -398,8 +409,15 @@ export const storageManager = {
       const hasCloudData = Array.isArray(data) && data.length > 0;
 
       if (data) {
+        const pullNowMs = Date.now();
         for (const row of data) {
           foundKeys.push(row.data_key);
+          // Skip overwriting any key that has a local save/delete in flight or completed within the last 10s
+          const pendingCount = this._pendingWrites[row.data_key] || 0;
+          const lastWriteAt = this._lastLocalWriteAt[row.data_key] || 0;
+          if (pendingCount > 0 || (lastWriteAt > 0 && pullNowMs - lastWriteAt < 10000)) {
+            continue;
+          }
           switch (row.data_key) {
             case 'projects':
               if (Array.isArray(row.data_value)) {
