@@ -1,7 +1,7 @@
 import fileSaver from 'file-saver';
 const saveAs = (fileSaver as any).saveAs || fileSaver;
 import { SheetLayout, PaperConfig, LayoutConfig, PhotoItem } from '../../types';
-import { renderSheetToCanvas } from '../canvas/canvasRenderer';
+import { renderSheetToCanvas, clearFailedImageUrl, setCachedImage } from '../canvas/canvasRenderer';
 import { scalePageForBorderless } from './borderlessScale';
 
 export type ExportDpi = 150 | 300 | 600;
@@ -27,14 +27,35 @@ export function getScaleForDpi(dpi: ExportDpi): number {
   return dpi / 25.4;
 }
 
-function preloadImage(url: string): Promise<void> {
+function loadImageToCache(url: string): Promise<boolean> {
   return new Promise((resolve) => {
+    clearFailedImageUrl(url);
     const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => resolve();
-    img.onerror = () => resolve(); // continue gracefully even if one image fails
+    if (/^https?:\/\//i.test(url)) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => {
+      setCachedImage(url, img);
+      resolve(true);
+    };
+    img.onerror = () => resolve(false);
     img.src = url;
   });
+}
+
+async function preloadBestPhoto(photo: PhotoItem): Promise<void> {
+  // Always try full-resolution local url first, then high-res cloudUrl (2000px).
+  // Never prefer tiny thumbnailUrl when exporting print images.
+  const candidates = [photo.url, photo.cloudUrl].filter(
+    (u): u is string => Boolean(u) && u !== photo.thumbnailUrl
+  );
+  for (const url of candidates) {
+    const ok = await loadImageToCache(url);
+    if (ok) return;
+  }
+  if (photo.thumbnailUrl) {
+    await loadImageToCache(photo.thumbnailUrl);
+  }
 }
 
 /**
@@ -49,11 +70,20 @@ export async function renderPageToBlob(
   borderlessScaleFactor: number = 1
 ): Promise<Blob> {
   const { page, layoutConfig } = scalePageForBorderless(rawPage, rawLayoutConfig, borderlessScaleFactor);
-  // Pre-load all photos on this page to guarantee they are drawn on canvas
-  const photoUrls = page.placedPhotos
-    .map(s => s.photoId ? photosMap.get(s.photoId)?.url : null)
-    .filter((u): u is string => Boolean(u));
-  await Promise.all(photoUrls.map(preloadImage));
+  // Pre-load all photos (including sub-slots) into imageCache using highest-res available source
+  const photoIds = new Set<string>();
+  for (const s of page.placedPhotos) {
+    if (s.photoId) photoIds.add(s.photoId);
+    if (s.subPhotos) {
+      for (const id of Object.values(s.subPhotos)) {
+        if (typeof id === 'string' && id) photoIds.add(id);
+      }
+    }
+  }
+  const photosToLoad = Array.from(photoIds)
+    .map(id => photosMap.get(id))
+    .filter((p): p is PhotoItem => Boolean(p));
+  await Promise.all(photosToLoad.map(preloadBestPhoto));
 
   const scale = getScaleForDpi(dpi);
   const canvas = document.createElement('canvas');
@@ -67,7 +97,9 @@ export async function renderPageToBlob(
     {
       scale,
       showMargins: false,
-      showCutLines: layoutConfig.cutLineStyle !== 'none'
+      showCutLines: layoutConfig.cutLineStyle !== 'none',
+      dprOverride: 1,
+      isExport: true
     }
   );
 

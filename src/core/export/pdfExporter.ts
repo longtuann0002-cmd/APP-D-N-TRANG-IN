@@ -55,14 +55,37 @@ async function renderPhotoToJpeg(
   defaultCropMode: 'fill' | 'fit',
   rotationOffset: number = 0
 ): Promise<string | null> {
-  if (!photo.url) return null;
+  // Prefer highest-resolution source (local original url, then 2000px cloudUrl), never thumbnail if better exists
+  const candidates = [photo.url, photo.cloudUrl].filter(
+    (u): u is string => Boolean(u) && u !== photo.thumbnailUrl
+  );
+  if (candidates.length === 0 && photo.thumbnailUrl) {
+    candidates.push(photo.thumbnailUrl);
+  }
+  if (candidates.length === 0) return null;
+
+  let img: HTMLImageElement | null = null;
+  for (const src of candidates) {
+    try {
+      img = await loadHtmlImage(src);
+      if (img && img.naturalWidth > 0) break;
+    } catch {
+      img = null;
+    }
+  }
+  if (!img) {
+    console.warn('Failed to load photo for PDF:', photo.originalName);
+    return null;
+  }
+
   try {
-    const img = await loadHtmlImage(photo.url);
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(1, Math.round(widthPx));
     canvas.height = Math.max(1, Math.round(heightPx));
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);

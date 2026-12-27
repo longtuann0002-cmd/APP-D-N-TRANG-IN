@@ -13,12 +13,27 @@ export interface RenderOptions {
   selectedSlotId?: string | null;
   hoveredSlotId?: string | null;
   dragOverSlotId?: string | null;
+  /** Override devicePixelRatio (use 1 for high-DPI file exports to avoid oversized canvases) */
+  dprOverride?: number;
+  /** When true (exporting), never silently fall back to the tiny 120px/180px thumbnailUrl */
+  isExport?: boolean;
 }
 
 // Cache loaded images and remember failed URLs to fall back immediately
 const imageCache = new Map<string, HTMLImageElement>();
 const failedImageUrls = new Set<string>();
 const pendingImageUrls = new Set<string>();
+
+export function clearFailedImageUrl(url: string): void {
+  failedImageUrls.delete(url);
+}
+
+export function setCachedImage(url: string, img: HTMLImageElement): void {
+  if (!url || !img.complete || img.naturalWidth === 0) return;
+  failedImageUrls.delete(url);
+  pendingImageUrls.delete(url);
+  imageCache.set(url, img);
+}
 
 export function getCachedImage(
   url: string,
@@ -56,12 +71,19 @@ export function getCachedImage(
   return null;
 }
 
-export function getPhotoDisplayUrl(photo: PhotoItem): string {
-  const candidates = [photo.url, photo.cloudUrl, photo.thumbnailUrl].filter(
-    (u): u is string => !!u
+export function getPhotoDisplayUrl(photo: PhotoItem, isExport: boolean = false): string {
+  // Never pick thumbnailUrl if a higher-res url or cloudUrl is available
+  const highResCandidates = [photo.url, photo.cloudUrl].filter(
+    (u): u is string => !!u && u !== photo.thumbnailUrl
   );
-  for (const u of candidates) {
+  for (const u of highResCandidates) {
     if (!failedImageUrls.has(u)) return u;
+  }
+  if (isExport) {
+    return highResCandidates[0] || photo.url || photo.cloudUrl || photo.thumbnailUrl || '';
+  }
+  if (photo.thumbnailUrl && !failedImageUrls.has(photo.thumbnailUrl)) {
+    return photo.thumbnailUrl;
   }
   return photo.url || photo.cloudUrl || photo.thumbnailUrl || '';
 }
@@ -512,10 +534,19 @@ export function renderSheetToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const { scale, showMargins = true, showCutLines = true, selectedSlotId, hoveredSlotId, dragOverSlotId } = options;
+  const {
+    scale,
+    showMargins = true,
+    showCutLines = true,
+    selectedSlotId,
+    hoveredSlotId,
+    dragOverSlotId,
+    dprOverride,
+    isExport = false
+  } = options;
 
   // Set physical pixel dimensions
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = dprOverride !== undefined ? dprOverride : (window.devicePixelRatio || 1);
   const canvasW = Math.round(page.paperWidth * scale);
   const canvasH = Math.round(page.paperHeight * scale);
 
@@ -526,6 +557,8 @@ export function renderSheetToCanvas(
 
   ctx.save();
   ctx.scale(dpr, dpr);
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
 
   // 1. Draw sheet background (pure white paper with subtle outer edge)
   ctx.fillStyle = '#ffffff';
@@ -679,7 +712,7 @@ export function renderSheetToCanvas(
       const isCellHovered = hoveredSlotId === cell.subKey;
       const isCellDragOver = dragOverSlotId === cell.subKey || (dragOverSlotId === slot.slotId && cell.index === 0);
 
-      const displayUrl = photo ? getPhotoDisplayUrl(photo) : '';
+      const displayUrl = photo ? getPhotoDisplayUrl(photo, isExport) : '';
       if (photo && displayUrl) {
         const img = getCachedImage(displayUrl, onImageLoaded);
         if (img && img.complete && img.naturalWidth > 0) {
