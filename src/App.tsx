@@ -462,6 +462,14 @@ export function App() {
     return counts;
   }, [activeProject?.pages]);
 
+  const totalPlacedPhotosCount = useMemo(() => {
+    let total = 0;
+    assignedSlotsCountMap.forEach((cnt) => {
+      total += cnt;
+    });
+    return total;
+  }, [assignedSlotsCountMap]);
+
   // Status counts for topbar
   const statusCounts = useMemo(() => {
     const counts: Record<OrderStatus | 'all', number> = {
@@ -1788,6 +1796,7 @@ export function App() {
                   }}
                   onQuickAutoLayout={handleQuickAutoLayout}
                   photosCount={activeProject.photos.length}
+                  placedCount={totalPlacedPhotosCount}
                   totalPages={activeProject.pages.length}
                   wastePercent={currentPage ? currentPage.wastePercent : 0}
                   onOpenExportModal={() => setIsExportModalOpen(true)}
@@ -1985,6 +1994,7 @@ export function App() {
                   setIsMobileSettingsOpen(false);
                 }}
                 photosCount={activeProject.photos.length}
+                placedCount={totalPlacedPhotosCount}
                 totalPages={activeProject.pages.length}
                 wastePercent={currentPage ? currentPage.wastePercent : 0}
                 onOpenExportModal={() => {

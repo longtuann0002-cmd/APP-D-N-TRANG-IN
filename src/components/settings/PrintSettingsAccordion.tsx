@@ -32,6 +32,7 @@ interface PrintSettingsAccordionProps {
   
   // Stats
   photosCount: number;
+  placedCount?: number;
   totalPages: number;
   wastePercent: number;
   onOpenExportModal: () => void;
@@ -44,6 +45,7 @@ export const PrintSettingsAccordion: React.FC<PrintSettingsAccordionProps> = ({
   onChangeLayoutConfig,
   onQuickAutoLayout,
   photosCount,
+  placedCount,
   totalPages,
   wastePercent,
   onOpenExportModal
@@ -173,9 +175,18 @@ export const PrintSettingsAccordion: React.FC<PrintSettingsAccordionProps> = ({
         <div className="p-3 bg-stone-50/90 border-b border-stone-200/80">
           {/* Quick Metrics */}
           <div className="grid grid-cols-3 gap-1.5 text-center text-xs">
-            <div className="bg-white py-1.5 px-1 rounded-lg border border-stone-200/70 shadow-2xs">
-              <span className="font-extrabold text-stone-900 block leading-tight">{photosCount}</span>
-              <span className="text-[10px] text-stone-400">ảnh</span>
+            <div
+              className="bg-white py-1.5 px-1 rounded-lg border border-stone-200/70 shadow-2xs"
+              title={`Đã dàn ${placedCount ?? photosCount} ảnh lên trang (${photosCount} ảnh trong kho)`}
+            >
+              <span className="font-extrabold text-stone-900 block leading-tight">
+                {placedCount !== undefined ? placedCount : photosCount}
+              </span>
+              <span className="text-[10px] text-stone-400">
+                {placedCount !== undefined && placedCount !== photosCount
+                  ? `đã dàn / ${photosCount} kho`
+                  : 'ảnh đã dàn'}
+              </span>
             </div>
             <div className="bg-white py-1.5 px-1 rounded-lg border border-stone-200/70 shadow-2xs">
               <span className="font-extrabold text-stone-900 block leading-tight">{totalPages}</span>
