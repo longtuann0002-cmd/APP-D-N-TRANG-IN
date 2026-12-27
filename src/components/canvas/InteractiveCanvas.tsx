@@ -245,7 +245,7 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
     if (!photo) return null;
 
     const subCells = getSlotSubCells(slot, layoutConfig);
-    const cell = subCells.length > 1 ? subCells.find(c => c.subKey === targetId) : null;
+    const cell = subCells.find(c => c.subKey === targetId) || subCells[0] || null;
     const cellX = (cell ? cell.x : slot.x) * scale;
     const cellY = (cell ? cell.y : slot.y) * scale;
     const cellW = (cell ? cell.width : slot.width) * scale;
