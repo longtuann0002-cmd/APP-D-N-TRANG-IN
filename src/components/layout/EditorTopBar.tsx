@@ -502,7 +502,7 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
             disabled={!canUndo}
             onClick={onUndo}
             className="p-1 text-stone-500 hover:text-stone-900 disabled:opacity-30 rounded hover:bg-stone-100 transition"
-            title="Hoàn tác (Undo)"
+            title="Quay lại thao tác trước (Ctrl+Z)"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -510,7 +510,7 @@ export const EditorTopBar: React.FC<EditorTopBarProps> = ({
             disabled={!canRedo}
             onClick={onRedo}
             className="p-1 text-stone-500 hover:text-stone-900 disabled:opacity-30 rounded hover:bg-stone-100 transition"
-            title="Làm lại (Redo)"
+            title="Làm lại thao tác (Ctrl+Shift+Z)"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>

@@ -500,22 +500,51 @@ export function App() {
     return cloned;
   };
 
-  // Push to undo history (capped at 30 steps)
+  const historyRef = useRef<Project[]>([]);
+  const historyIndexRef = useRef<number>(-1);
+
+  useEffect(() => {
+    historyRef.current = history;
+  }, [history]);
+
+  useEffect(() => {
+    historyIndexRef.current = historyIndex;
+  }, [historyIndex]);
+
+  // Push to undo history (capped at 30 steps) using refs to prevent stale closures
   const pushHistory = (proj: Project) => {
     const snapshot: Project = JSON.parse(JSON.stringify(proj));
-    setHistory(prev => {
-      const sliced = prev.slice(0, historyIndex + 1);
-      const next = [...sliced, snapshot];
-      return next.length > 30 ? next.slice(next.length - 30) : next;
-    });
-    setHistoryIndex(prev => Math.min(29, prev + 1));
+    const curHistory = historyRef.current;
+    const curIndex = historyIndexRef.current;
+
+    // Seed baseline state if user edited before history was initialized
+    let base: Project[];
+    if (curHistory.length === 0 || curIndex < 0) {
+      base = activeProjectRef.current && activeProjectRef.current.id === proj.id
+        ? [JSON.parse(JSON.stringify(activeProjectRef.current))]
+        : [];
+    } else {
+      base = curHistory.slice(0, curIndex + 1);
+    }
+
+    const next = [...base, snapshot];
+    const capped = next.length > 30 ? next.slice(next.length - 30) : next;
+    const nextIdx = capped.length - 1;
+
+    historyRef.current = capped;
+    historyIndexRef.current = nextIdx;
+    setHistory(capped);
+    setHistoryIndex(nextIdx);
   };
 
   const handleUndo = () => {
-    if (historyIndex > 0) {
-      const nextIdx = historyIndex - 1;
-      const prevProj = history[nextIdx];
+    const curHistory = historyRef.current;
+    const curIndex = historyIndexRef.current;
+    if (curIndex > 0 && curHistory[curIndex - 1]) {
+      const nextIdx = curIndex - 1;
+      const prevProj = curHistory[nextIdx];
       const restored = restoreLivePhotos(prevProj, activeProjectRef.current);
+      historyIndexRef.current = nextIdx;
       setHistoryIndex(nextIdx);
       activeProjectRef.current = restored;
       setActiveProject(restored);
@@ -525,10 +554,13 @@ export function App() {
   };
 
   const handleRedo = () => {
-    if (historyIndex < history.length - 1) {
-      const nextIdx = historyIndex + 1;
-      const nextProj = history[nextIdx];
+    const curHistory = historyRef.current;
+    const curIndex = historyIndexRef.current;
+    if (curIndex >= 0 && curIndex < curHistory.length - 1 && curHistory[curIndex + 1]) {
+      const nextIdx = curIndex + 1;
+      const nextProj = curHistory[nextIdx];
       const restored = restoreLivePhotos(nextProj, activeProjectRef.current);
+      historyIndexRef.current = nextIdx;
       setHistoryIndex(nextIdx);
       activeProjectRef.current = restored;
       setActiveProject(restored);
@@ -715,7 +747,10 @@ export function App() {
     setProjects(storageManager.getProjects());
     setActiveProject(project);
     setCurrentPageIndex(0);
-    setHistory([JSON.parse(JSON.stringify(project))]);
+    const initialSnap = [JSON.parse(JSON.stringify(project))];
+    historyRef.current = initialSnap;
+    historyIndexRef.current = 0;
+    setHistory(initialSnap);
     setHistoryIndex(0);
     setActiveTab('editor');
   };
@@ -724,7 +759,10 @@ export function App() {
   const handleOpenProject = (project: Project) => {
     setActiveProject(project);
     setCurrentPageIndex(0);
-    setHistory([JSON.parse(JSON.stringify(project))]);
+    const initialSnap = [JSON.parse(JSON.stringify(project))];
+    historyRef.current = initialSnap;
+    historyIndexRef.current = 0;
+    setHistory(initialSnap);
     setHistoryIndex(0);
     setActiveTab('editor');
   };
@@ -942,6 +980,7 @@ export function App() {
 
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Flip photo horizontally
@@ -961,6 +1000,7 @@ export function App() {
 
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Toggle crop mode for photo (fill vs fit)
@@ -1084,6 +1124,7 @@ export function App() {
 
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Save crop settings from modal or inline canvas drag/zoom
@@ -1106,6 +1147,7 @@ export function App() {
       };
       if (commitToStorage) {
         storageManager.saveProject(updatedProject);
+        pushHistory(updatedProject);
       }
       return updatedProject;
     });
@@ -1128,6 +1170,7 @@ export function App() {
 
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Apply smart per-photo filter adjustments (e.g. Auto L8050 brightness/contrast/saturation)
@@ -1142,6 +1185,7 @@ export function App() {
     };
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Change copies count for photo
@@ -1228,6 +1272,7 @@ export function App() {
 
     setActiveProject(updatedProject);
     storageManager.saveProject(updatedProject);
+    pushHistory(updatedProject);
   };
 
   // Adjust crop for photo in slot
