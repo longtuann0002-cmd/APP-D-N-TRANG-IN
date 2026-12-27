@@ -196,11 +196,25 @@ export const PhotoLibrarySidebar: React.FC<PhotoLibrarySidebarProps> = ({
           </div>
         )}
 
-        {/* Row 2: status text + balanced 2-column quick action bar */}
+        {/* Row 2: live placed count status text + balanced 2-column quick action bar */}
         <div className="space-y-1.5">
-          <p className="text-[11px] text-stone-500 font-medium">
-            Đã nạp {photos.length} ảnh • Cần {totalSlotsNeeded || 0} ô
-          </p>
+          {(() => {
+            let placedCount = 0;
+            if (assignedSlotsCountMap) {
+              assignedSlotsCountMap.forEach((c) => { placedCount += c; });
+            }
+            const usedPhotosCount = photos.filter(p => (assignedSlotsCountMap?.get(p.id) || 0) > 0).length;
+            return (
+              <div className="flex items-center justify-between gap-1 text-[11px] font-medium text-stone-500">
+                <span>
+                  Đã dàn <strong className={placedCount > 0 ? 'text-emerald-700' : 'text-stone-700'}>{placedCount}</strong>/{totalSlotsNeeded || 0} ô
+                </span>
+                <span className="text-[10px] text-stone-400">
+                  {usedPhotosCount}/{photos.length} ảnh
+                </span>
+              </div>
+            );
+          })()}
           {photos.length > 0 && (onBatchFilterAll || onQuickAutoLayout) && (
             <div className={`grid gap-1.5 ${onBatchFilterAll && onQuickAutoLayout ? 'grid-cols-2' : 'grid-cols-1'}`}>
               {onBatchFilterAll && (() => {

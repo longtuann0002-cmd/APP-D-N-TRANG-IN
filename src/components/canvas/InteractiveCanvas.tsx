@@ -772,19 +772,36 @@ const SingleSheetView: React.FC<PageCanvasProps> = ({
       id={'sheet-page-' + pageIndex}
       className="flex flex-col items-start shrink-0 select-none transition-all"
     >
-      {/* Top Page Badge + Delete Page Button when multiple sheets exist */}
+      {/* Top Page Badge (with actual placed count) + Clear / Delete Page Buttons */}
       <div className="mb-2 flex items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => onSelectPage(pageIndex)}
-          className={'px-3 py-1 rounded-full text-xs font-bold transition shadow-xs flex items-center gap-1 ' + (
-            isActive 
-              ? 'bg-stone-900 text-white' 
-              : 'bg-white/95 text-stone-700 border border-stone-200 hover:bg-stone-100'
-          )}
-        >
-          <span>Tờ {pageIndex + 1}</span>
-        </button>
+        {(() => {
+          const totalSlotsOnPage = page.placedPhotos.length;
+          const placedOnPage = page.placedPhotos.filter(
+            s => !!s.photoId || (s.subPhotos && s.subPhotos.some(Boolean))
+          ).length;
+          return (
+            <button
+              type="button"
+              onClick={() => onSelectPage(pageIndex)}
+              className={'px-3 py-1 rounded-full text-xs font-bold transition shadow-xs flex items-center gap-1.5 ' + (
+                isActive 
+                  ? 'bg-stone-900 text-white' 
+                  : 'bg-white/95 text-stone-700 border border-stone-200 hover:bg-stone-100'
+              )}
+            >
+              <span>Tờ {pageIndex + 1}</span>
+              <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded-full ${
+                placedOnPage === totalSlotsOnPage && totalSlotsOnPage > 0
+                  ? (isActive ? 'bg-emerald-500/25 text-emerald-300' : 'bg-emerald-50 text-emerald-700')
+                  : placedOnPage > 0
+                  ? (isActive ? 'bg-amber-500/25 text-amber-300' : 'bg-amber-50 text-amber-700')
+                  : (isActive ? 'bg-white/15 text-stone-300' : 'bg-stone-100 text-stone-500')
+              }`}>
+                {placedOnPage}/{totalSlotsOnPage}
+              </span>
+            </button>
+          );
+        })()}
         {onClearPagePhotos && page.placedPhotos.some(s => !!s.photoId || (s.subPhotos && s.subPhotos.some(Boolean))) && (
           <button
             type="button"
