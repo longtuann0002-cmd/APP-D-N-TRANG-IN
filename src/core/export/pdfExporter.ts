@@ -402,17 +402,8 @@ export async function exportToPdf(options: PdfExportOptions): Promise<void> {
         }
       }
 
-      // Draw cut line / border guides if enabled
-      if (layoutConfig.cutLineStyle === 'solid') {
-        pdfPage.drawRectangle({
-          x: slotXPt,
-          y: slotYPt,
-          width: slotWPt,
-          height: slotHPt,
-          borderColor: rgb(0.35, 0.35, 0.35),
-          borderWidth: 0.5
-        });
-      } else if (layoutConfig.cutLineStyle === 'dashed') {
+      // Draw cut line / border guides if enabled (solid cut lines are drawn once below via getSafeCutLineSegments)
+      if (layoutConfig.cutLineStyle === 'dashed') {
         pdfPage.drawRectangle({
           x: slotXPt,
           y: slotYPt,
@@ -458,7 +449,7 @@ export async function exportToPdf(options: PdfExportOptions): Promise<void> {
           start: { x: x1Pt, y: y1Pt },
           end: { x: x2Pt, y: y2Pt },
           color: rgb(0.35, 0.35, 0.35),
-          thickness: 0.5
+          thickness: 0.35
         });
       });
     }

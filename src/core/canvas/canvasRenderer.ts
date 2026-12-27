@@ -347,12 +347,24 @@ export function getSafeCutLineSegments(
 
   if (!placedPhotos || placedPhotos.length === 0) return segments;
 
+  const dedupeCoords = (values: number[]): number[] => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const result: number[] = [];
+    for (const v of sorted) {
+      if (result.length === 0 || Math.abs(v - result[result.length - 1]) > eps) {
+        result.push(v);
+      }
+    }
+    return result;
+  };
+
   // 1. HORIZONTAL CUT LINES
-  const rawYList = new Set<number>();
+  const rawYCoords: number[] = [];
   for (const slot of placedPhotos) {
-    rawYList.add(Math.round(slot.y * 10) / 10);
-    rawYList.add(Math.round((slot.y + slot.height) * 10) / 10);
+    rawYCoords.push(Math.round(slot.y * 10) / 10);
+    rawYCoords.push(Math.round((slot.y + slot.height) * 10) / 10);
   }
+  const rawYList = dedupeCoords(rawYCoords);
 
   for (const y of rawYList) {
     // Find all slots that penetrate this Y (interior obstacle: slot.y + eps < y < slot.y + slot.height - eps)
@@ -415,11 +427,12 @@ export function getSafeCutLineSegments(
   }
 
   // 2. VERTICAL CUT LINES
-  const rawXList = new Set<number>();
+  const rawXCoords: number[] = [];
   for (const slot of placedPhotos) {
-    rawXList.add(Math.round(slot.x * 10) / 10);
-    rawXList.add(Math.round((slot.x + slot.width) * 10) / 10);
+    rawXCoords.push(Math.round(slot.x * 10) / 10);
+    rawXCoords.push(Math.round((slot.x + slot.width) * 10) / 10);
   }
+  const rawXList = dedupeCoords(rawXCoords);
 
   for (const x of rawXList) {
     // Find all slots that penetrate this X (interior obstacle: slot.x + eps < x < slot.x + slot.width - eps)
@@ -848,10 +861,6 @@ export function renderSheetToCanvas(
         ctx.setLineDash([Math.max(3, Math.round(2 * scale)), Math.max(2, Math.round(1.5 * scale))]);
         ctx.lineWidth = cutStrokeWidth;
         ctx.strokeRect(slotX, slotY, slotW, slotH);
-      } else if (layoutConfig.cutLineStyle === 'solid') {
-        ctx.strokeStyle = 'rgba(51, 65, 85, 0.4)';
-        ctx.lineWidth = cutStrokeWidth;
-        ctx.strokeRect(slotX, slotY, slotW, slotH);
       } else if (layoutConfig.cutLineStyle === 'cropmarks') {
         // Professional crop tick marks extending 3mm outside
         const markLen = 3 * scale;
@@ -893,20 +902,24 @@ export function renderSheetToCanvas(
     }
   }
 
-  // 6. Draw Full-width Non-destructive Guillotine Cut Lines across the sheet
+  // 6. Draw Full-width Non-destructive Guillotine Cut Lines across the sheet (single deduplicated pass)
   if (showCutLines && layoutConfig.cutLineStyle === 'solid') {
     ctx.save();
-    const cutLineWidth = Math.max(0.75, 0.08 * scale);
+    const cutLineWidth = Math.max(0.5, 0.06 * scale);
     ctx.strokeStyle = 'rgba(30, 41, 59, 0.45)';
     ctx.lineWidth = cutLineWidth;
 
     const segments = getSafeCutLineSegments(page.placedPhotos, page.paperWidth, page.paperHeight);
+    ctx.beginPath();
     for (const seg of segments) {
-      ctx.beginPath();
-      ctx.moveTo(Math.round(seg.x1 * scale), Math.round(seg.y1 * scale));
-      ctx.lineTo(Math.round(seg.x2 * scale), Math.round(seg.y2 * scale));
-      ctx.stroke();
+      const x1 = Math.round(seg.x1 * scale) + 0.5;
+      const y1 = Math.round(seg.y1 * scale) + 0.5;
+      const x2 = Math.round(seg.x2 * scale) + 0.5;
+      const y2 = Math.round(seg.y2 * scale) + 0.5;
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
     }
+    ctx.stroke();
 
     ctx.restore();
   }
